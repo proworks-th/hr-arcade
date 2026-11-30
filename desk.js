@@ -6,8 +6,8 @@
    Owner choices (30 Nov 2026): drag a tile, it follows the pointer along its row/column and stays where you let go
    (first build slid it all the way; owner: "make the square moveable same as the mouse") · twins clear when they see
    each other along a row/column, touching or not; a cleared pair can open more lines = chain · no timer
-   ♾️ endless (owner, 30 Nov 2026): new pairs land after every move, faster the more you clear; the run ends when the
-   desk is full. No undo/hint there; not ranked; pace bot-tuned (a perfect-sight bot clears ~75 pairs in ~50 moves). (moves vs par) · stationery pixel tiles ·
+   ♾️ endless climb (owner, 30 Nov 2026): no new tiles drop in; level after level of fresh boards, each a bit bigger
+   (5×5 → 6×6 → 7×7, 6 → 22 pairs). Level L has the same seed for everyone; the next level to play is saved. (moves vs par) · stationery pixel tiles ·
    📅 daily board = same for everyone and ranked; 🎲 practice boards pay a little and don't rank.
 ================================================================= */
 'use strict';
@@ -41,7 +41,6 @@ function deskGame(root, api) {
   const today = thaiDay(), daySeed = 'desk|' + today;
   const dayRec = () => { const r = store.get('desk_day', null); return r && r.d === today ? r : { d: today, best: 0 }; };
   let B = null, G = null, N = 6, CS = 80, mode = 'day', path = [], hist = [], hintUsed = false, hintMv = null, sel = -1;
-  let X = null;   // ♾️ endless run: { cl pairs cleared, sc score, acc spawn carry, nx next type, rng, over }
   let sprites = [], zaps = [], won = false, playing = false, busyT = 0, t = 0, msg = null, dead = false;
 
   /* ---------- boards ---------- */
@@ -53,49 +52,28 @@ function deskGame(root, api) {
     if (seed === daySeed) store.set('desk_gen3', rec);
     return rec;
   }
-  const rollType = () => 1 + ((X.rng() * 8) | 0);
-  function startX(resume) {
-    const cur = store.get('desk_cur3', null), keep = resume && cur && cur.m === 'x';
-    N = 6; CS = BW / N; B = { seed: 'x', N, P: 0, g: [], par: 0 }; hist = []; hintUsed = false; hintMv = null; sel = -1; won = false; dead = false; msg = null; zaps = [];
-    X = { cl: 0, sc: 0, acc: 0, rng: DC.mulberry((Math.random() * 2 ** 31) | 0), over: false };
-    if (keep) { G = cur.g.slice(); X.cl = cur.cl; X.sc = cur.sc; X.acc = cur.acc; X.nx = cur.nx; path = Array.from({ length: cur.mv }, () => null); }
-    else { G = new Array(N * N).fill(0); path = []; for (let k = 0; k < 8; k++) G = DC.spawn(G, N, rollType(), X.rng).g; X.nx = rollType(); }
-    build(); playing = true; save(); hud();
-  }
+  // ♾️ climb: levels 1–5 on 5×5 (6–10 pairs), 6–11 on 6×6 (11–16), then 7×7 (16 pairs, up to 22 from level 18 on)
+  const xLv = () => store.get('desk_xlv', 1);
+  const xSize = L => L <= 5 ? [5, 5 + L] : L <= 11 ? [6, 5 + L] : [7, Math.min(22, 4 + L)];
+  let L = 0;
   function start(m, resume) {
-    mode = m;
-    if (m === 'x') return startX(resume);
-    X = null;
-    const seed = m === 'day' ? daySeed : 'desk|p|' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-    const n = m === 's' ? 5 : 6;
+    mode = m; store.set('desk_last', m);
     const cur = store.get('desk_cur3', null), keep = resume && cur && cur.m === m && (m !== 'day' || cur.seed === daySeed);
-    B = keep ? { seed: cur.seed, N: cur.N, P: cur.P, g: cur.g, par: cur.par } : board(seed, n, n === 5 ? 8 : 12);
+    L = m === 'x' ? (keep && cur.L ? cur.L : xLv()) : 0;
+    const seed = m === 'day' ? daySeed : m === 'x' ? 'desk|x|' + L : 'desk|p|' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    const [n, p] = m === 'x' ? xSize(L) : m === 's' ? [5, 8] : [6, 12];
+    B = keep ? { seed: cur.seed, N: cur.N, P: cur.P, g: cur.g, par: cur.par } : board(seed, n, p);
     N = B.N; CS = BW / N; G = B.g.slice(); path = []; hist = []; hintUsed = false; hintMv = null; sel = -1; won = false; dead = false; msg = null;
     if (keep) { hintUsed = !!cur.h; for (const [i, d, k] of cur.p) { const r = DC.move(G, N, i, d, k); if (!r) break; hist.push(G); G = r.g; path.push([i, d, k]); } }
     build(); playing = true; save(); hud();
   }
-  const save = () => store.set('desk_cur3', won ? null : X ? { m: 'x', g: G, cl: X.cl, sc: X.sc, acc: X.acc, nx: X.nx, mv: path.length }
-    : { m: mode, seed: B.seed, N: B.N, P: B.P, g: B.g, par: B.par, p: path, h: hintUsed ? 1 : 0 });
+  const save = () => store.set('desk_cur3', won ? null : { m: mode, seed: B.seed, N: B.N, P: B.P, g: B.g, par: B.par, p: path, h: hintUsed ? 1 : 0, L });
   function build() { sprites = []; G.forEach((v, i) => { if (v) sprites.push({ t: v, cell: i, px: i % N, py: (i / N) | 0, pop: -((i % N) + ((i / N) | 0)) * .05 }); }); }
   const isDay = () => mode === 'day';
   const dayScore = mv => { const p = B.par, base = mv <= p ? 1000 + (p - mv) * 50 : Math.max(100, 1000 - (mv - p) * 40); return Math.max(100, base - (hintUsed ? 300 : 0)); };
   const starsFor = mv => { const s = mv <= B.par ? 3 : mv <= B.par + 3 ? 2 : 1; return hintUsed ? Math.min(2, s) : s; };
-  // the next pair's type, as a word people know (the tile itself is drawn under the desk)
-  const tip = root.querySelector('.g2tip'), TIP = tip.textContent;
-  const TYPE_TH = ['แฟ้ม', 'แก้วกาแฟ', 'ตรายาง', 'บัตรพนักงาน', 'ดินสอ', 'โพสต์อิท', 'ที่เย็บ', 'ต้นไม้'];
   function hud() {
-    if (X) {
-      q('mode').innerHTML = PH ? '♾️' : '♾️ <b>ไม่รู้จบ</b>';
-      q('mvl').textContent = PH ? '' : 'เก็บ '; q('mv').textContent = X.cl; q('parl').textContent = PH ? ' คู่' : ' คู่'; q('par').textContent = '';
-      q('lfl').textContent = PH ? '' : 'ว่าง '; q('left').textContent = G.filter(v => !v).length; q('left').nextSibling.textContent = ' ช่อง';
-      q('sc').textContent = `${X.sc}${PH ? '' : ' แต้ม'}`;
-      const hs = root.querySelector('[data-k=hs]'); if (hs) hs.textContent = '';
-      tip.textContent = 'ขยับ 1 ครั้ง = ของคู่ใหม่ตกลงมา · เก็บต่อเนื่องได้แต้มทวีคูณ · โต๊ะเต็ม = จบ';
-      return;
-    }
-    tip.textContent = TIP;
-    q('left').nextSibling.textContent = ' คู่';
-    q('mode').innerHTML = PH ? (isDay() ? '📅' : `🎲 <b>${N}×${N}</b>`) : isDay() ? '📅 <b>ประจำวัน</b>' : `🎲 <b>ฝึก ${N}×${N}</b>`;
+    q('mode').innerHTML = mode === 'x' ? (PH ? `♾️ <b>${L}</b>` : `♾️ <b>ด่าน ${L}</b>`) : PH ? (isDay() ? '📅' : `🎲 <b>${N}×${N}</b>`) : isDay() ? '📅 <b>ประจำวัน</b>' : `🎲 <b>ฝึก ${N}×${N}</b>`;
     q('mvl').textContent = PH ? '' : 'ขยับ '; q('parl').textContent = PH ? '/' : ' · เป้า '; q('lfl').textContent = PH ? '' : 'เหลือ ';
     q('mv').textContent = path.length; q('par').textContent = B ? B.par : '-'; q('left').textContent = G ? DC.left(G) : 0;
     q('sc').textContent = !B ? '' : isDay() ? `${dayScore(path.length)}${PH ? '' : ' แต้ม'}` : '⭐'.repeat(starsFor(path.length));
@@ -124,61 +102,28 @@ function deskGame(root, api) {
         for (const x of dying[n]) if (x) x.die = t;
         zaps.push({ a, b, t0: t });
         for (const c of [a, b]) fx.burst(BX + (c % N + .5) * CS, BY + (((c / N) | 0) + .5) * CS, { n: 14, colors: CONFETTI, speed: 260, grav: 420, size: 6, shape: 'paper', life: .8 });
-        const done = n === last && DC.empty(G) && !X, clean = n === last && DC.empty(G) && X, mx = BX + ((a % N + b % N) / 2 + .5) * CS, my = BY + (((a / N) | 0) + ((b / N) | 0)) / 2 * CS;
-        fx.text(mx, my, done ? '✨ โต๊ะเรียบร้อย!' : clean ? '✨ โต๊ะโล่ง! +50' : n ? `🔗 ต่อเนื่อง ×${n + 1}` : X ? `+${10 * (n + 1)}` : '✓ เก็บแล้ว', { color: n ? PAL.pink : PAL.green, size: done || clean ? 34 : 24 + Math.min(n, 3) * 3 });
-        if (clean) X.sc += 50;
+        const done = n === last && DC.empty(G), mx = BX + ((a % N + b % N) / 2 + .5) * CS, my = BY + (((a / N) | 0) + ((b / N) | 0)) / 2 * CS;
+        fx.text(mx, my, done ? '✨ โต๊ะเรียบร้อย!' : n ? `🔗 ต่อเนื่อง ×${n + 1}` : '✓ เก็บแล้ว', { color: n ? PAL.pink : PAL.green, size: done ? 34 : 24 + Math.min(n, 3) * 3 });
         fx.shake(2 + n, .12); api.sfx(done ? 'level' : 'good');
         if (n === last) { hud(); if (done) win(); }
       }));
     }
-    if (X) {
-      // endless: a move that clears p pairs at once scores 10 + 20 + … + 10p; then the next pairs land
-      const p = r.mate >= 0 ? 1 + r.chain.length : 0, wait = Math.max(busyT - t, dur) + .08;
-      X.cl += p; X.sc += 10 * p * (p + 1) / 2; hist = [];
-      busyT = t + wait + .3; api.after(wait, landPairs);
-    }
     save(); hud();
-    if (r.mate < 0 && !X) setTimeout(checkDead, 30);
+    if (r.mate < 0) setTimeout(checkDead, 30);
     return true;
-  }
-  // ♾️ the next pairs land: 1 per move, a quarter more for every 10 pairs cleared (carried, so 1.25 = an extra pair every 4th move)
-  function landPairs() {
-    if (!X || X.over) return;
-    X.acc += 1 + .25 * Math.floor(X.cl / 10); const n = Math.floor(X.acc); X.acc -= n;
-    for (let k = 0; k < n; k++) {
-      const ty = X.nx, s = DC.spawn(G, N, ty, X.rng);
-      if (!s) return endX();
-      G = s.g; X.nx = rollType();
-      for (const c of s.cells) sprites.push({ t: ty, cell: c, px: c % N, py: (c / N) | 0, pop: -k * .35, land: 1 });
-      for (const [a, b] of s.chain) { for (const c of [a, b]) { const x = spAt(c); if (x) x.die = t; } X.cl++; X.sc += 10; zaps.push({ a, b, t0: t }); }
-    }
-    for (const sp of sprites) if (sp.land && !G[sp.cell] && sp.die === undefined) sp.die = t;
-    api.sfx('tick');
-    if (!DC.canMove(G, N) || G.every(v => v)) return endX();
-    save(); hud();
-  }
-  function endX() {
-    X.over = true; won = true; playing = false; store.set('desk_cur3', null); hud();
-    const best = store.get('desk_xbest', 0), nb = X.sc > best; if (nb) store.set('desk_xbest', X.sc);
-    msg = { s: '📦 โต๊ะเต็มแล้ว!', t: 9 }; fx.shake(6, .3); api.sfx('bad');
-    api.after(1.6, () => api.end(X.sc, `♾️ เก็บ ${X.cl} คู่ · ${path.length} ครั้ง${nb ? ' · 🏅 สถิติไม่รู้จบใหม่' : best ? ` · สถิติไม่รู้จบ ${best}` : ''}`, false,
-      { pairs: X.cl, moves: path.length, award: Math.round(Math.min(X.sc, 1200) / 2) }));
   }
   // a dead desk (no way to clear it any more) gets a banner instead of letting people shuffle forever
   function checkDead() { if (won || !G || DC.empty(G)) return; const s = DC.solve(G, N, 60000, 2); dead = !s; }
   function undo() {
-    if (X) { if (playing) msg = { s: '♾️ โหมดไม่รู้จบย้อนไม่ได้ คิดก่อนวาง', t: 2.5 }; return; }
     if (!playing || won || t < busyT || !hist.length) return;
     G = hist.pop(); path.pop(); sel = -1; hintMv = null; msg = null; dead = false; zaps = []; build(); sprites.forEach(s => s.pop = 1);
     save(); hud(); api.sfx('tick');
   }
   function restart() {
-    if (X) { if (playing && t >= busyT) { startX(false); api.sfx('tick'); } return; }
     if (!playing || won || t < busyT) return;
     const h = hintUsed; G = B.g.slice(); path = []; hist = []; sel = -1; hintMv = null; msg = null; dead = false; hintUsed = h; build(); save(); hud(); api.sfx('tick');
   }
   function hint() {
-    if (X) { if (playing) msg = { s: '♾️ โหมดไม่รู้จบไม่มีคำใบ้ · ช่องเหลือง = วางแล้วเก็บคู่ได้', t: 2.5 }; return; }
     if (busy()) return;
     const s = DC.solve(G, N, 60000, 2);
     if (!s || !s.length) { dead = true; return; }
@@ -194,6 +139,11 @@ function deskGame(root, api) {
       const score = dayScore(mv), rec = dayRec(), first = !rec.best;
       if (score > rec.best) store.set('desk_day', { d: today, best: score });
       api.after(1.4, () => api.end(score, `${mv} ครั้ง · เป้า ${B.par}${hintUsed ? ' · ใช้คำใบ้' : ''}`, true, { daily: 1, moves: mv, par: B.par, award: first ? score : 20 }));
+    } else if (mode === 'x') {
+      // climb: the level is done, the next one is waiting (the intro's first button)
+      const st = starsFor(mv), score = 40 + L * 10 + st * 20, best = store.get('desk_xtop', 0);
+      store.set('desk_xlv', L + 1); if (L > best) store.set('desk_xtop', L);
+      api.after(1.4, () => api.end(score, `♾️ ผ่านด่าน ${L} · ${'⭐'.repeat(st)} · ${mv} ครั้ง (เป้า ${B.par}) · ต่อไป ด่าน ${L + 1}${L > best ? ' · 🏅 ไกลสุดใหม่' : ''}`, false, { level: L, moves: mv, par: B.par, stars: st }));
     } else {
       const st = starsFor(mv), score = 30 + st * 30 + (N === 6 ? 30 : 0);
       api.after(1.4, () => api.end(score, `ฝึก ${N}×${N} · ${'⭐'.repeat(st)} · ${mv} ครั้ง (เป้า ${B.par})`, false, { moves: mv, par: B.par, stars: st }));
@@ -297,13 +247,8 @@ function deskGame(root, api) {
         ctx.beginPath(); ctx.moveTo(x + dx * CS * .32, y + dy * CS * .32); ctx.lineTo(ex, ey); ctx.stroke();
         ctx.beginPath(); ctx.moveTo(ex + dx * 11, ey + dy * 11); ctx.lineTo(ex - dy * 11, ey + dx * 11); ctx.lineTo(ex + dy * 11, ey - dx * 11); ctx.fill(); ctx.restore(); }
     }
-    const free = X && G ? G.filter(v => !v).length : 99;
-    const banner = msg ? [msg.s, '#ffffff', PAL.ink] : X && !won && free <= 6 && sel < 0 ? [`⚠️ โต๊ะใกล้เต็ม! ว่างอีก ${free} ช่อง`, '#ffe6ee', '#d23a6a'] : dead && !won ? ['ทางตันแล้ว 😅 กด ↩️ ย้อน หรือ 🔄 เริ่มใหม่', '#ffe6ee', '#d23a6a'] : sel >= 0 && !won && !(down && down.moved) ? ['ลากไปวาง หรือแตะช่องเส้นประ · ช่องเหลือง = เห็นคู่ เก็บได้', '#ffffff', PAL.muted] : null;
+    const banner = msg ? [msg.s, '#ffffff', PAL.ink] : dead && !won ? ['ทางตันแล้ว 😅 กด ↩️ ย้อน หรือ 🔄 เริ่มใหม่', '#ffe6ee', '#d23a6a'] : sel >= 0 && !won && !(down && down.moved) ? ['ลากไปวาง หรือแตะช่องเส้นประ · ช่องเหลือง = เห็นคู่ เก็บได้', '#ffffff', PAL.muted] : null;
     if (banner) { rrect(ctx, W / 2 - 266, H - 50, 532, 42, 21, banner[1]); txt(ctx, banner[0], W / 2, H - 29, 20, banner[2], 'center', 700); }
-    else if (X && !won) {   // ♾️ what lands next: a small pair of that tile under the desk
-      rrect(ctx, W / 2 - 150, H - 50, 300, 42, 21, 'rgba(255,255,255,.85)'); txt(ctx, `ถัดไป: ${TYPE_TH[X.nx - 1]} 2 ชิ้น`, W / 2 + 34, H - 29, 19, PAL.ink, 'center', 700);
-      ctx.imageSmoothingEnabled = false; for (const k of [0, 1]) ctx.drawImage(ICON_IMG[X.nx - 1], W / 2 - 132 + k * 30, H - 44, 24, 24);
-    }
     fx.post(ctx, W, H);
   }
   // a still desk isn't repainted: only while something moves, a tile is picked up, a hint shows, or for 2 s after any input
@@ -314,7 +259,7 @@ function deskGame(root, api) {
     const d = fx.step(dt); t += d || 0;
     for (const s of sprites) { if (s.pop < 1) s.pop += dt * 3.4; if (s.shake > 0) s.shake = Math.max(0, s.shake - dt); }
     if (msg) { msg.t -= dt; if (msg.t <= 0) msg = null; }
-    const key = [path.length, X && X.nx, X && X.cl, sel, dead, won, !!msg, !!hintMv, sprites.length, cv.width, cv.height, api.paused].join();
+    const key = [path.length, sel, dead, won, !!msg, !!hintMv, sprites.length, cv.width, cv.height, api.paused].join();
     if (key !== lastKey) { lastKey = key; wake(); }
     if (t - stillSince < 2 || sel >= 0 || hintMv || down || zaps.length || t < busyT + .5) draw();
   });
@@ -323,18 +268,20 @@ function deskGame(root, api) {
   /* ---------- intro ---------- */
   const dr = dayRec(), cur = store.get('desk_cur3', null), btns = [];
   const dayBtn = { label: dr.best ? `📅 ด่านประจำวัน <small>(วันนี้ ${dr.best})</small>` : '📅 ด่านประจำวัน', go() { start('day', !!(cur && cur.m === 'day')); } };
-  if (cur && ((cur.p && cur.p.length) || (cur.m === 'x' && cur.mv)) && (cur.m !== 'day' || cur.seed === daySeed)) {
-    btns.push({ label: cur.m === 'day' ? '▶ เล่นต่อ ด่านประจำวัน' : cur.m === 'x' ? `▶ เล่นต่อ ♾️ ไม่รู้จบ <small>(${cur.sc} แต้ม)</small>` : `▶ เล่นต่อ ฝึก ${cur.N}×${cur.N}`, primary: true, go() { start(cur.m, true); } });
+  if (cur && cur.p && cur.p.length && (cur.m !== 'day' || cur.seed === daySeed)) {
+    btns.push({ label: cur.m === 'day' ? '▶ เล่นต่อ ด่านประจำวัน' : cur.m === 'x' ? `▶ เล่นต่อ ♾️ ด่าน ${cur.L}` : `▶ เล่นต่อ ฝึก ${cur.N}×${cur.N}`, primary: true, go() { start(cur.m, true); } });
     if (cur.m !== 'day') btns.push(dayBtn);
+  } else if (store.get('desk_last', '') === 'x') {
+    btns.push({ label: `▶ ♾️ ด่าน ${xLv()}`, primary: true, go() { start('x', false); } }, dayBtn);
   } else { dayBtn.primary = true; btns.push(dayBtn); }
-  const xb = store.get('desk_xbest', 0);
-  btns.push({ label: `♾️ ไม่รู้จบ${xb ? ` <small>(สถิติ ${xb})</small>` : ''}`, go() { start('x', false); } });
+  const xb = store.get('desk_xtop', 0), xBtn = { label: `♾️ ไต่ด่าน · ด่าน ${xLv()}${xb ? ` <small>(ไกลสุด ${xb})</small>` : ''}`, go() { start('x', false); } };
+  if (!btns.some(b => b.label.includes('♾️'))) btns.push(xBtn);
   btns.push({ label: '🎲 ฝึก 5×5', go() { start('s', false); } }, { label: '🎲 ฝึก 6×6', go() { start('m', false); } });
   api.intro({ how: `<p>🗂️ <b>ลากของ</b>บนโต๊ะไปวางตรงไหนก็ได้ในแนวเดียวกัน (บน ล่าง ซ้าย ขวา) แต่ข้ามของชิ้นอื่นไม่ได้ · วางให้<b>มองเห็นของที่เหมือนกัน</b> (แถวหรือคอลัมน์เดียวกัน ไม่มีอะไรขวาง ไม่ต้องติดกัน) ทั้งคู่หายไป · เก็บโต๊ะให้เกลี้ยง</p>
       <p>🔗 เก็บคู่หนึ่งแล้วทางเปิด คู่อื่นที่มองเห็นกันจะหายต่อเองเป็น<b>ต่อเนื่อง</b> · แตะของ 1 ครั้งจะเห็นเส้นประทุกช่องที่วางได้ ช่องสีเหลือง = วางแล้วเก็บคู่ได้เลย</p>
       <p>⏳ ไม่จับเวลา · ↩️ ย้อนได้ไม่จำกัด · ทำได้ใน<b>เป้า</b> = ⭐⭐⭐ · ใบ้ได้สูงสุด ⭐⭐</p>
       <p>📅 <b>ด่านประจำวัน</b> 6×6 เหมือนกันทั้งออฟฟิศ ใช้ครั้งน้อยที่สุดได้อันดับ (ต่ำกว่าเป้า = โบนัส)</p>
-      <p>♾️ <b>ไม่รู้จบ</b> ขยับทุกครั้งจะมีของคู่ใหม่ตกลงมา ยิ่งเก็บมากยิ่งมาเร็ว เก็บต่อเนื่องได้แต้มทวีคูณ · โต๊ะเต็ม = จบ (ย้อนและใบ้ไม่ได้)</p>`, buttons: btns });
-  if (window.__TEST__) window.__desk = { act, tap, undo, restart, hint, start, get G() { return G; }, get B() { return B; }, get N() { return N; }, get path() { return path; }, get won() { return won; }, get busy() { return busy(); }, targets, get X() { return X; }, landPairs, get dead() { return dead; }, tick(n = 1) { for (let k = 0; k < n; k++) { const d = fx.step(1 / 60); t += d || 0; } } };
+      <p>♾️ <b>ไต่ด่าน</b> ด่านต่อกันไม่มีที่สิ้นสุด ผ่านแล้วขึ้นด่านถัดไป ยิ่งสูงโต๊ะยิ่งใหญ่ ของยิ่งเยอะ · ด่านเลขเดียวกันได้โต๊ะเหมือนกันทุกคน</p>`, buttons: btns });
+  if (window.__TEST__) window.__desk = { act, tap, undo, restart, hint, start, get G() { return G; }, get B() { return B; }, get N() { return N; }, get path() { return path; }, get won() { return won; }, get busy() { return busy(); }, get L() { return L; }, targets, get dead() { return dead; }, tick(n = 1) { for (let k = 0; k < n; k++) { const d = fx.step(1 / 60); t += d || 0; } } };
   return {};
 }
