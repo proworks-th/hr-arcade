@@ -4,7 +4,8 @@
    and the hub's globals (store, thaiDay). Mount: deskGame(root, api).
    Study: _test/references-deskshuffle.md (lessons from the owner's Shenzhen Mahjong fact sheet, prototype in _test).
    Owner choices (30 Nov 2026): drag a tile, it follows the pointer along its row/column and stays where you let go
-   (first build slid it all the way; owner: "make the square moveable same as the mouse") · no timer (moves vs par) · stationery pixel tiles ·
+   (first build slid it all the way; owner: "make the square moveable same as the mouse") · twins clear when they see
+   each other along a row/column, touching or not; a cleared pair can open more lines = chain · no timer (moves vs par) · stationery pixel tiles ·
    📅 daily board = same for everyone and ranked; 🎲 practice boards pay a little and don't rank.
 ================================================================= */
 'use strict';
@@ -26,7 +27,7 @@ function deskGame(root, api) {
     rows.forEach((r, y) => [...r].forEach((ch, i) => { if (IPAL[ch]) { x.fillStyle = IPAL[ch]; x.fillRect(i, y, 1, 1); } })); return c; });
   const TINT = ['#fff3cf', '#ffe3df', '#f6e7d8', '#e3ecff', '#fff6d6', '#ffe6f0', '#e1e9fb', '#e2f4e2'];
 
-  root.innerHTML = `<div class="hud"><span data-k="mode"></span><span><span data-k="mvl">ขยับ </span><b data-k="mv">0</b><span data-k="parl"> · เป้า </span><b data-k="par">-</b></span><span><span data-k="lfl">เหลือ </span><b data-k="left">0</b> คู่</span><span data-k="sc"></span><span class="muted g2tip">ลากของไปวางตรงไหนก็ได้ในแนวเดียวกัน · วางข้างของเหมือนกัน = หายทั้งคู่ · Z ย้อน · H ใบ้</span></div>`;
+  root.innerHTML = `<div class="hud"><span data-k="mode"></span><span><span data-k="mvl">ขยับ </span><b data-k="mv">0</b><span data-k="parl"> · เป้า </span><b data-k="par">-</b></span><span><span data-k="lfl">เหลือ </span><b data-k="left">0</b> คู่</span><span data-k="sc"></span><span class="muted g2tip">ลากของไปวางในแนวเดียวกัน · ของเหมือนกันอยู่แถว/คอลัมน์เดียวกันโดยไม่มีอะไรขวาง = หายทั้งคู่ · Z ย้อน · H ใบ้</span></div>`;
   const { cv, ctx, at } = g2canvas(root, W, H), q = k => root.querySelector(`[data-k="${k}"]`), fx = makeFX();
   const PAD = [['↩️ ย้อน', () => undo()], ['🔄 เริ่มใหม่', () => restart()], ['💡 ใบ้ <small data-k="hs"></small>', () => hint()]];
   // phone: the three in one row at the bottom of the screen (thumb zone), like prism
@@ -38,28 +39,28 @@ function deskGame(root, api) {
   const today = thaiDay(), daySeed = 'desk|' + today;
   const dayRec = () => { const r = store.get('desk_day', null); return r && r.d === today ? r : { d: today, best: 0 }; };
   let B = null, G = null, N = 6, CS = 80, mode = 'day', path = [], hist = [], hintUsed = false, hintMv = null, sel = -1;
-  let sprites = [], won = false, playing = false, busyT = 0, t = 0, msg = null, dead = false;
+  let sprites = [], zaps = [], won = false, playing = false, busyT = 0, t = 0, msg = null, dead = false;
 
   /* ---------- boards ---------- */
   // generating is quick (ms) but cache today's daily anyway so reopening the game is instant
   function board(seed, n, p) {
-    const c = store.get('desk_gen2', null);
+    const c = store.get('desk_gen3', null);
     if (c && c.seed === seed && c.N === n) return c;
     const b = DC.generate(n, p, seed), rec = { seed, N: n, P: p, g: b.g, par: b.par };
-    if (seed === daySeed) store.set('desk_gen2', rec);
+    if (seed === daySeed) store.set('desk_gen3', rec);
     return rec;
   }
   function start(m, resume) {
     mode = m;
     const seed = m === 'day' ? daySeed : 'desk|p|' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
     const n = m === 's' ? 5 : 6;
-    const cur = store.get('desk_cur2', null), keep = resume && cur && cur.m === m && (m !== 'day' || cur.seed === daySeed);
+    const cur = store.get('desk_cur3', null), keep = resume && cur && cur.m === m && (m !== 'day' || cur.seed === daySeed);
     B = keep ? { seed: cur.seed, N: cur.N, P: cur.P, g: cur.g, par: cur.par } : board(seed, n, n === 5 ? 8 : 12);
     N = B.N; CS = BW / N; G = B.g.slice(); path = []; hist = []; hintUsed = false; hintMv = null; sel = -1; won = false; dead = false; msg = null;
     if (keep) { hintUsed = !!cur.h; for (const [i, d, k] of cur.p) { const r = DC.move(G, N, i, d, k); if (!r) break; hist.push(G); G = r.g; path.push([i, d, k]); } }
     build(); playing = true; save(); hud();
   }
-  const save = () => store.set('desk_cur2', won ? null : { m: mode, seed: B.seed, N: B.N, P: B.P, g: B.g, par: B.par, p: path, h: hintUsed ? 1 : 0 });
+  const save = () => store.set('desk_cur3', won ? null : { m: mode, seed: B.seed, N: B.N, P: B.P, g: B.g, par: B.par, p: path, h: hintUsed ? 1 : 0 });
   function build() { sprites = []; G.forEach((v, i) => { if (v) sprites.push({ t: v, cell: i, px: i % N, py: (i / N) | 0, pop: -((i % N) + ((i / N) | 0)) * .05 }); }); }
   const isDay = () => mode === 'day';
   const dayScore = mv => { const p = B.par, base = mv <= p ? 1000 + (p - mv) * 50 : Math.max(100, 1000 - (mv - p) * 40); return Math.max(100, base - (hintUsed ? 300 : 0)); };
@@ -86,15 +87,19 @@ function deskGame(root, api) {
     sp.cell = r.to; sp.from = [sp.px, sp.py]; sp.to = [tx, ty]; sp.t0 = t; sp.dur = dur; busyT = t + dur;
     api.sfx('tick');
     if (r.mate >= 0) {
-      const mate = spAt(r.mate); busyT += .12;
-      api.after(dur, () => {
-        sp.die = t; if (mate) mate.die = t;
-        for (const c of [r.to, r.mate]) fx.burst(BX + (c % N + .5) * CS, BY + (((c / N) | 0) + .5) * CS, { n: 14, colors: CONFETTI, speed: 260, grav: 420, size: 6, shape: 'paper', life: .8 });
-        const left = DC.left(G);
-        fx.text(BX + (r.to % N + .5) * CS, BY + ((r.to / N) | 0) * CS, left ? '✓ เก็บแล้ว' : '✨ โต๊ะเรียบร้อย!', { color: PAL.green, size: left ? 24 : 34 });
-        fx.shake(2, .12); api.sfx(left ? 'good' : 'level'); hud();
-        if (!left) win();
-      });
+      // the dropped pair clears, then each chained pair a beat later (a line flashes between the two that matched)
+      const pairs = [[r.to, r.mate], ...r.chain], STEP = .22, last = pairs.length - 1;
+      const dying = pairs.map(([a, b]) => [a === r.to ? sp : spAt(a), spAt(b)]);
+      busyT += .12 + last * STEP;
+      pairs.forEach(([a, b], n) => api.after(dur + n * STEP, () => {
+        for (const x of dying[n]) if (x) x.die = t;
+        zaps.push({ a, b, t0: t });
+        for (const c of [a, b]) fx.burst(BX + (c % N + .5) * CS, BY + (((c / N) | 0) + .5) * CS, { n: 14, colors: CONFETTI, speed: 260, grav: 420, size: 6, shape: 'paper', life: .8 });
+        const done = n === last && DC.empty(G), mx = BX + ((a % N + b % N) / 2 + .5) * CS, my = BY + (((a / N) | 0) + ((b / N) | 0)) / 2 * CS;
+        fx.text(mx, my, done ? '✨ โต๊ะเรียบร้อย!' : n ? `🔗 ต่อเนื่อง ×${n + 1}` : '✓ เก็บแล้ว', { color: n ? PAL.pink : PAL.green, size: done ? 34 : 24 + Math.min(n, 3) * 3 });
+        fx.shake(2 + n, .12); api.sfx(done ? 'level' : 'good');
+        if (n === last) { hud(); if (done) win(); }
+      }));
     }
     save(); hud();
     if (r.mate < 0) setTimeout(checkDead, 30);
@@ -104,7 +109,7 @@ function deskGame(root, api) {
   function checkDead() { if (won || !G || DC.empty(G)) return; const s = DC.solve(G, N, 60000, 2); dead = !s; }
   function undo() {
     if (!playing || won || t < busyT || !hist.length) return;
-    G = hist.pop(); path.pop(); sel = -1; hintMv = null; msg = null; dead = false; build(); sprites.forEach(s => s.pop = 1);
+    G = hist.pop(); path.pop(); sel = -1; hintMv = null; msg = null; dead = false; zaps = []; build(); sprites.forEach(s => s.pop = 1);
     save(); hud(); api.sfx('tick');
   }
   function restart() {
@@ -119,7 +124,7 @@ function deskGame(root, api) {
     hintMv = s[0]; sel = -1;
   }
   function win() {
-    won = true; playing = false; store.set('desk_cur2', null);
+    won = true; playing = false; store.set('desk_cur3', null);
     const mv = path.length;
     for (let k = 0; k < 4; k++) fx.burst(W / 2 + (k - 1.5) * 120, H / 2, { n: 20, colors: CONFETTI, speed: 360, grav: 500, size: 6, shape: 'paper', life: 1.2 });
     if (isDay()) {
@@ -218,6 +223,11 @@ function deskGame(root, api) {
         ctx.save(); ctx.setLineDash([7, 6]); ctx.lineDashOffset = -t * 30; ctx.lineWidth = 3; ctx.strokeStyle = m.mate >= 0 ? PAL.yel : 'rgba(255,255,255,.75)';
         if (m.mate >= 0) rrect(ctx, x + 7, y + 7, CS - 14, CS - 14, 10, 'rgba(255,214,74,.25)');
         ctx.beginPath(); ctx.roundRect(x + 7, y + 7, CS - 14, CS - 14, 10); ctx.stroke(); ctx.restore(); }
+      zaps = zaps.filter(z => t - z.t0 < .4);
+      for (const z of zaps) { const k = (t - z.t0) / .4, c = i => [BX + (i % N + .5) * CS, BY + (((i / N) | 0) + .5) * CS], [ax, ay] = c(z.a), [bx, by] = c(z.b);
+        ctx.save(); ctx.globalAlpha = 1 - k; ctx.lineCap = 'round'; ctx.strokeStyle = PAL.yel; ctx.lineWidth = 14 * (1 - k) + 4;
+        ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke(); ctx.restore(); }
       for (const s of sprites) drawTile(s);
       sprites = sprites.filter(s => !s.gone);
       if (hintMv && !won) { const [i, d, k] = hintMv, [dx, dy] = DC.DIRS[d], x = BX + (i % N + .5) * CS, y = BY + (((i / N) | 0) + .5) * CS, L = CS * (k - .3), ex = x + dx * L, ey = y + dy * L;
@@ -225,7 +235,7 @@ function deskGame(root, api) {
         ctx.beginPath(); ctx.moveTo(x + dx * CS * .32, y + dy * CS * .32); ctx.lineTo(ex, ey); ctx.stroke();
         ctx.beginPath(); ctx.moveTo(ex + dx * 11, ey + dy * 11); ctx.lineTo(ex - dy * 11, ey + dx * 11); ctx.lineTo(ex + dy * 11, ey - dx * 11); ctx.fill(); ctx.restore(); }
     }
-    const banner = msg ? [msg.s, '#ffffff', PAL.ink] : dead && !won ? ['ทางตันแล้ว 😅 กด ↩️ ย้อน หรือ 🔄 เริ่มใหม่', '#ffe6ee', '#d23a6a'] : sel >= 0 && !won && !(down && down.moved) ? ['ลากไปวาง หรือแตะช่องเส้นประ · ช่องเหลือง = เก็บคู่ได้', '#ffffff', PAL.muted] : null;
+    const banner = msg ? [msg.s, '#ffffff', PAL.ink] : dead && !won ? ['ทางตันแล้ว 😅 กด ↩️ ย้อน หรือ 🔄 เริ่มใหม่', '#ffe6ee', '#d23a6a'] : sel >= 0 && !won && !(down && down.moved) ? ['ลากไปวาง หรือแตะช่องเส้นประ · ช่องเหลือง = เห็นคู่ เก็บได้', '#ffffff', PAL.muted] : null;
     if (banner) { rrect(ctx, W / 2 - 266, H - 50, 532, 42, 21, banner[1]); txt(ctx, banner[0], W / 2, H - 29, 20, banner[2], 'center', 700); }
     fx.post(ctx, W, H);
   }
@@ -239,20 +249,20 @@ function deskGame(root, api) {
     if (msg) { msg.t -= dt; if (msg.t <= 0) msg = null; }
     const key = [path.length, sel, dead, won, !!msg, !!hintMv, sprites.length, cv.width, cv.height, api.paused].join();
     if (key !== lastKey) { lastKey = key; wake(); }
-    if (t - stillSince < 2 || sel >= 0 || hintMv || down || t < busyT + .5) draw();
+    if (t - stillSince < 2 || sel >= 0 || hintMv || down || zaps.length || t < busyT + .5) draw();
   });
   draw();
 
   /* ---------- intro ---------- */
-  const dr = dayRec(), cur = store.get('desk_cur2', null), btns = [];
+  const dr = dayRec(), cur = store.get('desk_cur3', null), btns = [];
   const dayBtn = { label: dr.best ? `📅 ด่านประจำวัน <small>(วันนี้ ${dr.best})</small>` : '📅 ด่านประจำวัน', go() { start('day', !!(cur && cur.m === 'day')); } };
   if (cur && cur.p && cur.p.length && (cur.m !== 'day' || cur.seed === daySeed)) {
     btns.push({ label: cur.m === 'day' ? '▶ เล่นต่อ ด่านประจำวัน' : `▶ เล่นต่อ ฝึก ${cur.N}×${cur.N}`, primary: true, go() { start(cur.m, true); } });
     if (cur.m !== 'day') btns.push(dayBtn);
   } else { dayBtn.primary = true; btns.push(dayBtn); }
   btns.push({ label: '🎲 ฝึก 5×5', go() { start('s', false); } }, { label: '🎲 ฝึก 6×6', go() { start('m', false); } });
-  api.intro({ how: `<p>🗂️ <b>ลากของ</b>บนโต๊ะไปวางตรงไหนก็ได้ในแนวเดียวกัน (บน ล่าง ซ้าย ขวา) แต่ข้ามของชิ้นอื่นไม่ได้ · วาง<b>ข้างของที่เหมือนกัน</b> ทั้งคู่หายไป · เก็บโต๊ะให้เกลี้ยง</p>
-      <p>🧠 ลำดับสำคัญ: เก็บคู่หนึ่งแล้วทางของคู่อื่นจะเปิด · แตะของ 1 ครั้งจะเห็นเส้นประทุกช่องที่วางได้ ช่องสีเหลือง = วางแล้วเก็บคู่ได้เลย</p>
+  api.intro({ how: `<p>🗂️ <b>ลากของ</b>บนโต๊ะไปวางตรงไหนก็ได้ในแนวเดียวกัน (บน ล่าง ซ้าย ขวา) แต่ข้ามของชิ้นอื่นไม่ได้ · วางให้<b>มองเห็นของที่เหมือนกัน</b> (แถวหรือคอลัมน์เดียวกัน ไม่มีอะไรขวาง ไม่ต้องติดกัน) ทั้งคู่หายไป · เก็บโต๊ะให้เกลี้ยง</p>
+      <p>🔗 เก็บคู่หนึ่งแล้วทางเปิด คู่อื่นที่มองเห็นกันจะหายต่อเองเป็น<b>ต่อเนื่อง</b> · แตะของ 1 ครั้งจะเห็นเส้นประทุกช่องที่วางได้ ช่องสีเหลือง = วางแล้วเก็บคู่ได้เลย</p>
       <p>⏳ ไม่จับเวลา · ↩️ ย้อนได้ไม่จำกัด · ทำได้ใน<b>เป้า</b> = ⭐⭐⭐ · ใบ้ได้สูงสุด ⭐⭐</p>
       <p>📅 <b>ด่านประจำวัน</b> 6×6 เหมือนกันทั้งออฟฟิศ ใช้ครั้งน้อยที่สุดได้อันดับ (ต่ำกว่าเป้า = โบนัส)</p>`, buttons: btns });
   if (window.__TEST__) window.__desk = { act, tap, undo, restart, hint, start, get G() { return G; }, get B() { return B; }, get N() { return N; }, get path() { return path; }, get won() { return won; }, get busy() { return busy(); }, targets, get dead() { return dead; }, tick(n = 1) { for (let k = 0; k < n; k++) { const d = fx.step(1 / 60); t += d || 0; } } };
