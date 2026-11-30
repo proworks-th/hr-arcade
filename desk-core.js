@@ -122,6 +122,24 @@
     return fallback && { ...fallback, N, P };
   }
 
-  const API = { DIRS, mulberry, hashStr, reach, look, twin, seenPair, move, empty, left, guess, solve, best, generate };
+  // ♾️ endless: a new pair of type ty lands on two random empty cells, placed so no twins are left in plain sight
+  // when that's possible. Returns { g, cells: [a, b], chain } (chain = pairs that cleared because they still ended up
+  // in sight, rare) or null when the desk has fewer than 2 empty cells (game over).
+  function spawn(g, N, ty, rng) {
+    const free = []; for (let i = 0; i < g.length; i++) if (!g[i]) free.push(i);
+    if (free.length < 2) return null;
+    let out = null, cells = null;
+    for (let tr = 0; tr < 60; tr++) {
+      const a = free[(rng() * free.length) | 0]; let b = a; while (b === a) b = free[(rng() * free.length) | 0];
+      out = g.slice(); out[a] = ty; out[b] = ty; cells = [a, b];
+      if (!seenPair(out, N)) return { g: out, cells, chain: [] };
+    }
+    const chain = []; for (let p; (p = seenPair(out, N));) { out[p[0]] = 0; out[p[1]] = 0; chain.push(p); }
+    return { g: out, cells, chain };
+  }
+  // can any tile move at all?
+  const canMove = (g, N) => g.some((v, i) => v && [0, 1, 2, 3].some(d => reach(g, N, i, d) > 0));
+
+  const API = { DIRS, mulberry, hashStr, reach, look, twin, seenPair, move, empty, left, guess, solve, best, generate, spawn, canMove };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.DeskCore = API;
 })(typeof window !== 'undefined' ? window : this);
