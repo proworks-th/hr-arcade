@@ -400,7 +400,7 @@ const Village = (() => {
   const arcGames = () => typeof GAMES === 'undefined' ? [] : GAMES.filter(g => !g.online && g.mount);
   const arcIds = () => new Set(arcGames().map(g => g.id));
   // short cabinet names (13 Nov 2026): the full title is on the card when you stand at a machine
-  const ARC_SHORT = { spot: 'จับผิด', run: 'วิ่ง', whack: 'สายด่วน', tetris: 'Tetris', stamp: 'ปั๊มตรา', barista: 'กาแฟ', toss: 'ปาถัง', slack: 'มือถือ', conga: 'ขบวน', prism: 'ปริซึม', stack: 'ซ้อนแฟ้ม' };   // fits the 2-tile gap at zoom 2
+  const ARC_SHORT = { spot: 'จับผิด', run: 'วิ่ง', whack: 'สายด่วน', tetris: 'Tetris', stamp: 'ปั๊มตรา', barista: 'กาแฟ', toss: 'ปาถัง', slack: 'มือถือ', conga: 'ขบวน', prism: 'ปริซึม', stack: 'ซ้อนแฟ้ม', desk: 'จัดโต๊ะ' };   // fits the 2-tile gap at zoom 2
   const arcShort = g => ARC_SHORT[g.id] || g.title;
   const scoreTxt = n => (n = Number(n) || 0) >= 1e4 ? Math.round(n / 1e3) + 'k' : n.toLocaleString('en-US');
   const ARCC = { arcList: 1 };
