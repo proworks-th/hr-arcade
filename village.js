@@ -1587,7 +1587,8 @@ const Village = (() => {
     startWorld().catch(e => { console.warn('village engine fallback', e); startOld(); });
     loadOnline().then(M => { O = M; send(true); M.watchOffset(v => offset = v || 0); M.watchOnline(l => { people = l; syncOthers(); }); if (M.watchLots) M.watchLots(applyLots); hookFarm(); loyWatch(M); }).catch(() => {});
   }
-  setTimeout(() => loyPopup(), 1500);
+  // the Loy Krathong event popup no longer opens by itself (owner, 1 Dec 2026): opening the game shows only the
+  // usual "มีอะไรใหม่" update popup. The clean-up still runs from the village bar; the PTR panel can still show it.
   return {
     on,
     mount(slot) { if (!slot) return; if (!on()) { slot.remove(); return; } if (!el) build(); slot.replaceWith(el); renderBar(); },
