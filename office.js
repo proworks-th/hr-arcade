@@ -247,7 +247,8 @@ function claimCups() {
       if (won.length && typeof Stats !== 'undefined') Stats.econ('cup', won.length);
       if (won.length) O.pushFeed(`🏆 ${nm} ได้ถ้วยฤดูกาล ${seasonName(ss)}: ${won.map(w => itemLabel(`cup${w.r}.${w.g}.${ss}`).split(' · ')[0]).join(', ')}`, nm, myAva());
     }
-    if (last) Fame.recap(last);
+    // test mode (verify/run.py) skips the popup like the news one, or it covers every page after a season ends; ?recap shows it
+    if (last && !(window.__TEST__ && !/[?&]recap/.test(location.search))) Fame.recap(last);
   }).catch(() => {});
 }
 
