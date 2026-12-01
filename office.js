@@ -18,7 +18,7 @@ const PAY_RULES = { dungeon: { pay: 1, bricks: false } };   // soft cap on the d
 const SOFT_BANDS = [[150, 1], [1500, 1 / 2], [15000, 1 / 5], [Infinity, 1 / 16]];
 function softBase(raw) { let out = 0, lo = 0; for (const [hi, k] of SOFT_BANDS) { if (raw <= lo) break; out += (Math.min(raw, hi) - lo) * k; lo = hi; } return out; }
 const bkkDay = () => new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);   // the office's day (Bangkok)
-const PROG_NORM = { dungeon: 20, spot: 60, run: 20, whack: 16, stack: .8, tetris: 80, stamp: 24, barista: 24, toss: 24, slack: 16, conga: 12, prism: 12 };
+const PROG_NORM = { dungeon: 20, spot: 60, run: 20, whack: 16, stack: .8, tetris: 80, stamp: 24, barista: 24, toss: 24, slack: 16, conga: 12, prism: 12, desk: 12 };
 // a new title every 2–3 levels; each title level also unlocks an accessory (ACC in wardrobe.js)
 const TITLES = [[1, 'เด็กฝึกงาน'], [2, 'พนักงานทดลองงาน'], [4, 'พนักงานใหม่'], [6, 'พนักงานขยัน'], [8, 'มือโปรประจำแผนก'], [10, 'พนักงานดีเด่น'], [12, 'รุ่นพี่ใจดี'],
   [14, 'หัวหน้าทีม'], [17, 'ผู้ช่วยผู้จัดการ'], [20, 'ผู้จัดการ'], [23, 'ผู้อำนวยการฝ่าย'], [26, 'ผู้อำนวยการ'], [30, 'ตำนานออฟฟิศ'], [35, 'เทพเจ้าแห่ง HR'], [40, 'ตำนานห้องพักสมอง']];

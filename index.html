@@ -608,6 +608,7 @@ html.touch .g2p>.g2hint.on,html.touch .g2t.g2p.held>.g2hint{border-style:solid;b
 html.touch .g2t-barista>.g2box{align-items:flex-start}
 html.touch .g2t-prism>.g2box{align-items:flex-end}
 .prism-deck [data-k=hs]{display:block;font-size:12px;margin-top:1px}
+.desk-deck [data-k=hs]{display:block;font-size:12px;margin-top:1px}
 /* runner: the canvas sits low, near the thumbs; the duck glyph */
 html.touch .g2t-run>.run-box{align-items:flex-end}
 .g2deck .duck{font-size:.8em}
@@ -787,18 +788,20 @@ html.touch #hub .vil-bar{flex-wrap:wrap;white-space:normal;overflow:visible}html
 <script src="prism-daily.js?v=1"></script>
 <script src="prism-climb.js?v=1"></script>
 <script src="prism.js?v=10"></script>
+<script src="desk-core.js?v=5"></script>
+<script src="desk.js?v=9"></script>
 <script src="season-art.js?v=5"></script>
-<script src="office.js?v=34"></script>
+<script src="office.js?v=35"></script>
 <script src="skills.js?v=2"></script>
 <script src="wardrobe.js?v=9"></script>
 <script src="gacha.js?v=4"></script>
 <script src="hubroom.js?v=12"></script>
 <script src="tower.js?v=12"></script>
-<script src="village-world.js?v=29"></script>
-<script src="village.js?v=47"></script>
+<script src="village-world.js?v=30"></script>
+<script src="village.js?v=48"></script>
 <script src="farm.js?v=14"></script>
 <script src="cloud.js?v=12"></script>
-<script src="news.js?v=20"></script>
+<script src="news.js?v=21"></script>
 <script>
 'use strict';
 /* ---------- utils ---------- */
@@ -845,7 +848,7 @@ $('#muteBtn').onclick=()=>{muted=!muted;store.set('muted',muted);renderMute()};
 
 /* ---------- online services (online.js, Firebase): ranking, presence, feed ---------- */
 let onlineMod=null;
-const loadRank=()=>onlineMod||(onlineMod=import('./online.js?v=38'));
+const loadRank=()=>onlineMod||(onlineMod=import('./online.js?v=39'));
 const loadOnline=loadRank;
 const PIX_AVAS=['p_office','p_woffice','p_whealth','p_tech','p_cat','p_dog'];
 const myAva=()=>{const a=store.get('partyAva','p_office');return PIX_AVAS.includes(a)?a:'p_office'};
@@ -967,6 +970,7 @@ const TUT={
   slack:[['✋','กดค้าง = แอบเล่นมือถือ'],['👀','หัวหน้าหันมา ปล่อยทันที!'],['😴','ไม่เล่นเลยจะง่วงหลับ']],
   conga:[['← ↑ → ↓','เลี้ยวขบวน'],['🧑‍🤝‍🧑','เก็บเพื่อนต่อแถว'],['🚪','ครบแล้วพาออกประตู']],
   prism:[['👆','แตะกองพลัง'],['⬡','แตะช่องข้างๆ สีบนตรงกัน'],['⚡','ครบ 4 ชั้นสีเดียว = ชาร์จ']],
+  desk:[['👆','ลากของบนโต๊ะ'],['➡️','วางตรงไหนก็ได้ในแนวเดียวกัน'],['✨','ของเหมือนกันมองเห็นกันในแถว/คอลัมน์ = หาย']],
 };
 // touch wording for the first-visit hints: no key names on phones (PRD phone-first 7.3)
 const TUT_TOUCH={
@@ -1057,7 +1061,7 @@ function frame(t){const dt=Math.min(.05,(t-lastT)/1000);lastT=t;
 requestAnimationFrame(frame);
 
 const hub=$('#hub'),stage=$('#stage');
-const rankable=(g,daily)=>!((g.id==='spot'||g.id==='prism')&&!daily);
+const rankable=(g,daily)=>!((g.id==='spot'||g.id==='prism'||g.id==='desk')&&!daily);
 function payRun(g,score,daily,stats,mult){
   recordMission({game:g.id,score,daily,st:stats});
   const rw=Prog.award(g.id,stats.award!=null?stats.award:score,mult),lastSc=store.get('last_'+g.id,null);store.set('last_'+g.id,score);Stats.hit('g',g.id);
@@ -1131,6 +1135,7 @@ function startGame(id){
           else if(res&&res.d&&i>0&&i<3)R.pushFeed(`⚡ ${nm} ติดอันดับ ${i+1} วันนี้ ${g.emoji} ${g.title}`,nm,meWho())})
           .catch(()=>{rk.textContent='ส่งคะแนนเข้าอันดับไม่ได้ (เน็ตหลุด?)'})};
       if(g.id==='spot'&&!daily)rk.innerHTML='<span class="muted">โหมดสุ่มด่านไม่นับอันดับ — เล่นด่านประจำวันเพื่อลงอันดับ</span>';
+      else if(g.id==='desk'&&!daily)rk.innerHTML='<span class="muted">โหมดนี้ไม่นับอันดับ — เล่น 📅 ด่านประจำวันเพื่อลงอันดับ</span>';
       else if(g.id==='prism'&&!daily)rk.innerHTML='<span class="muted">ด่านปกติไม่นับอันดับ — เล่น 📅 ด่านประจำวันเพื่อลงอันดับ</span>';
       else if(rs>0){const nm=store.get('name','').trim();
         if(nm)send(nm);
@@ -1848,6 +1853,7 @@ const GAMES=[
   {id:'prism',title:'โรงหลอมปริซึม',emoji:'💎',img:'assets/mi/globe_blue.png',color:'#e3dcff',noFeat:true,again:'▶ ด่านต่อไป',unit:'แต้ม',desc:'พัซเซิลช่องหกเหลี่ยม ย้ายพลังสีไปช่องข้างๆ รวมให้ครบ 4 ชั้นเพื่อชาร์จคริสตัล ไม่จับเวลา คิดได้เต็มที่',time:'1–5 นาที/ด่าน',mount:prismGame},
   {id:'dungeon',title:'ดันเจี้ยนใต้ตึก',emoji:'⚔️',img:'assets/dungeon-card.png',color:'#e8d9ff',noFeat:true,unit:'ชั้นลึกสุด',again:'⚔️ ลงอีกรอบ',desc:'ดันเจี้ยนประจำวัน แผนที่ใหม่ทุกวัน อาวุธโจมตีเอง คุณแค่เดินกับหลบ เก็บอัญมณีเลเวลอัป ปราบบอสทุก 5 ชั้น',time:'5–15 นาที',mount:(root,api)=>Dungeon.mount(root,api)},
   {id:'stack',title:'ซ้อนแฟ้มเสียดฟ้า',emoji:'📚',img:'assets/mi/books_desk.png',color:'#b8f2c9',desc:'แตะเดียวจบ ซ้อนแฟ้มให้สูงที่สุด ยิ่งเป๊ะยิ่งไปไกล',time:'1–2 นาที',unit:'ชั้น',mount:stackGame},
+  {id:'desk',title:'จัดโต๊ะ',emoji:'🗂️',img:'assets/mi/pencil_cup.png',color:'#ffe9c7',noFeat:true,unit:'แต้ม',desc:'ลากของบนโต๊ะไปวางในแนวเดียวกัน ของเหมือนกันอยู่แถวหรือคอลัมน์เดียวกันโดยไม่มีอะไรขวาง = หายทั้งคู่ คิดลำดับให้ดี ไม่จับเวลา ด่านประจำวันเหมือนกันทั้งออฟฟิศ · ♾️ ไต่ด่านไม่รู้จบ ยิ่งสูงโต๊ะยิ่งใหญ่',time:'1–3 นาที',mount:deskGame},
 ];
 let feedOpen=false;
 function showHelp(){
@@ -1995,6 +2001,7 @@ if(/[?&]join=room/.test(location.search)){Tower.setView('room');setTimeout(()=>{
   const G=HubRoom.G;toast(G.sc&&G.sc!=='lobby'&&G.sc!=='res'?'🎉 เพื่อนกำลังเล่นอยู่ในห้องปาร์ตี้ — รอบหน้าเล่นด้วยกัน!':'👋 เพื่อนชวนมาที่ห้องปาร์ตี้ ทักทายกันได้เลย')},600)}
 // test-mode hook for verify/run.py (absent for normal visits)
 if(window.__TEST__)window.__app={open:id=>startGame(id),home:()=>goHome(),start:()=>{const b=document.querySelector('.overlay .btn.primary');b&&b.click()},
+  step:(n=1,dt=1/60)=>{for(let k=0;k<n;k++)for(const f of [...loops])f(dt)},
   state:()=>({screen:hub.hidden?(current&&current.g.id):'hub',started:!!(current&&current.started),ended:!!(current&&current.ended)})};
 </script>
 <script>
