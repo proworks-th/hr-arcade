@@ -11,6 +11,9 @@
    (only the ones in front, never the ones behind); the row goes as far as its front tile has room. After any move
    every pair of twins that now sees each other clears: the dragged tile's pair first, then the rest as a chain.
    Match only (owner, 1 Dec 2026): a move is allowed only when it clears at least one pair; no free shuffling.
+   Harder (owner, 1 Dec 2026): up to 14 tile types (fewer twins each) and trap boards — of a dozen solvable layouts
+   the generator keeps the one where random play gets stuck most often (stuck rate), stopping early once a layout
+   reaches the target for that mode/level. Presets per mode in OPTS.
    Boards come from a seeded generator and are always solver-checked; par = best solution the solver found.
    Everything here is deterministic (same seed → same board + par in every browser), so the daily board is fair.
 ================================================================= */
@@ -116,26 +119,46 @@
     for (const [lim, w] of [[30000, 2.5], [60000, 1.4], [200000, 1.05]]) { const s = solve(g, N, lim, w); if (s && (!b || s.length < b.length)) b = s; }
     return b;
   }
-  // seeded board: P pairs on N×N, no twins in sight at the start, solvable, needs ≥ P moves
-  function generate(N, P, seed) {
-    // only ~2% of random 6×6 layouts have no twins in sight, so layouts are cheap tries; solver runs are capped at 40.
-    // Chains can clear several pairs in one move, so a board must still need at least one move per pair (par ≥ P).
-    // With pushing (1 Dec 2026) that is rare, so the hardest of the 40 solved layouts is kept (the fallback).
-    // Match-only (1 Dec 2026): every move clears ≥ 1 pair, so par ≤ P; par = P means no chain shortcut was needed.
-    const rng = mulberry(hashStr(seed)); let fallback = null, solves = 0;
-    for (let t = 0; t < 200000 && solves < 40; t++) {
-      const g = new Array(N * N).fill(0), cells = [...g.keys()];
-      for (let k = cells.length - 1; k > 0; k--) { const j = (rng() * (k + 1)) | 0; [cells[k], cells[j]] = [cells[j], cells[k]]; }
-      for (let k = 0; k < P; k++) { const ty = (k % 8) + 1; g[cells[2 * k]] = ty; g[cells[2 * k + 1]] = ty; }
-      if (seenPair(g, N)) continue;   // no twins in plain sight at the start
-      solves++; const s = best(g, N); if (!s) continue;
-      if (!fallback || s.length > fallback.par) fallback = { g, par: s.length, sol: s };
-      if (s.length < P) continue;
-      return { g, par: s.length, sol: s, N, P };
-    }
-    return fallback && { ...fallback, N, P };
+  // every board one legal move away (match-only: each of them cleared at least one pair)
+  function nexts(g, N) {
+    const out = [];
+    for (let i = 0; i < g.length; i++) if (g[i]) for (let d = 0; d < 4; d++) for (let k = 1, n = reach(g, N, i, d); k <= n; k++) { const m = move(g, N, i, d, k); if (m) out.push(m.g); }
+    return out;
   }
+  // share of random playouts (a random legal move each turn) that get stuck with tiles left = how easy it is to trap yourself
+  function stuckRate(g, N, runs, rng) {
+    let stuck = 0;
+    for (let r = 0; r < runs; r++) for (let cur = g; !empty(cur);) { const L = nexts(cur, N); if (!L.length) { stuck++; break; } cur = L[(rng() * L.length) | 0]; }
+    return stuck / runs;
+  }
+  // seeded board: P pairs of up to T tile types on N×N, no twins in sight at the start, solvable.
+  // o = { T: tile types (8–14), stuck: target stuck rate, tries: solvable layouts to compare, runs: playouts each }.
+  // Keeps the layout that traps random play most often, stopping early at the target; par = best solution found for it.
+  function generate(N, P, seed, o = {}) {
+    const T = o.T || 8, want = o.stuck || 0, tries = o.tries || 12, runs = o.runs || 40;
+    const rng = mulberry(hashStr(seed)), play = mulberry(hashStr(seed + '|play')); let pick = null, solves = 0;
+    for (let t = 0; t < 200000 && solves < tries; t++) {
+      const g = new Array(N * N).fill(0), cells = [...g.keys()], ty = [];
+      for (let k = cells.length - 1; k > 0; k--) { const j = (rng() * (k + 1)) | 0; [cells[k], cells[j]] = [cells[j], cells[k]]; }
+      for (let k = 1; k <= T; k++) ty.push(k);
+      for (let k = T - 1; k > 0; k--) { const j = (rng() * (k + 1)) | 0; [ty[k], ty[j]] = [ty[j], ty[k]]; }
+      for (let k = 0; k < P; k++) { g[cells[2 * k]] = ty[k % T]; g[cells[2 * k + 1]] = ty[k % T]; }
+      if (seenPair(g, N)) continue;   // no twins in plain sight at the start
+      solves++; const s = solve(g, N, 30000, 2); if (!s) continue;
+      const st = stuckRate(g, N, runs, play);
+      if (!pick || st > pick.st) pick = { g, st, s };
+      if (st >= want) break;
+    }
+    if (!pick) return null;
+    const b = best(pick.g, N), sol = b && b.length <= pick.s.length ? b : pick.s;
+    return { g: pick.g, par: sol.length, sol, N, P, stuck: pick.st };
+  }
+  // difficulty per mode: 📅 daily, 🎲 practice 5×5 / 6×6, ♾️ climb level L (more types and traps the higher you go)
+  const OPTS = {
+    day: { T: 11, stuck: .3 }, s: { T: 8, stuck: .1 }, m: { T: 10, stuck: .25 },
+    x: L => ({ T: L <= 4 ? 8 : Math.min(14, 8 + ((L - 3) >> 1)), stuck: Math.min(.45, .04 * L) }),
+  };
 
-  const API = { DIRS, block, mulberry, hashStr, reach, look, twin, seenPair, move, empty, left, guess, solve, best, generate };
+  const API = { DIRS, block, mulberry, hashStr, reach, look, twin, seenPair, move, empty, left, guess, solve, best, nexts, stuckRate, generate, OPTS };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.DeskCore = API;
 })(typeof window !== 'undefined' ? window : this);

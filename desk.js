@@ -15,6 +15,28 @@
    📅 daily board = same for everyone and ranked; 🎲 practice boards pay a little and don't rank.
 ================================================================= */
 'use strict';
+// trap boards take ~1 s on a 7×7 desk (longer on phones): build them in desk-worker.js, never on the main thread.
+// One worker and one cache for every visit (boards are deterministic, so a prefetched next level stays valid).
+const DeskBoards = (() => {
+  const made = new Map(), jobs = new Map(); let wk, jid = 0;
+  const local = (n, p, seed, o) => new Promise(r => setTimeout(() => r(window.DeskCore.generate(n, p, seed, o)), 30));
+  function worker() {
+    if (wk !== undefined) return wk;
+    try {
+      const el = document.querySelector('script[src*="desk-core.js"]'), q = el && el.src.includes('?') ? '?' + el.src.split('?')[1] : '';
+      wk = new Worker('desk-worker.js' + q);
+      wk.onmessage = e => { const f = jobs.get(e.data.id); if (f) { jobs.delete(e.data.id); f.r(e.data.b); } };
+      wk.onerror = () => { wk = null; for (const f of jobs.values()) local(f.n, f.p, f.seed, f.o).then(f.r); jobs.clear(); };
+    } catch (e) { wk = null; }
+    return wk;
+  }
+  function get(seed, n, p, o) {
+    if (!made.has(seed)) made.set(seed, new Promise(r => { const w = worker(); if (!w) return local(n, p, seed, o).then(r);
+      const id = ++jid; jobs.set(id, { r, n, p, seed, o }); w.postMessage({ id, n, p, seed, o }); }));
+    return made.get(seed);
+  }
+  return { get };
+})();
 function deskGame(root, api) {
   const DC = window.DeskCore, W = 560, H = 600, BX = 20, BY = 16, BW = 520;
   // original 12×12 pixel icons: folder, mug, rubber stamp, ID badge, pencil, sticky note, stapler, desk plant
@@ -28,10 +50,17 @@ function deskGame(root, api) {
     ['............', '.kkkkkkkkkk.', '.kppppppppk.', '.kpkkkkkkpk.', '.kppppppppk.', '.kpkkkkkppk.', '.kppppppppk.', '.kpkkkkpppk.', '.kppppppkkk.', '.kppppppkpk.', '.kkkkkkkkk..', '............'],
     ['............', '............', '..kkkkkkk...', '.kBBBBBBBkk.', '.kbbbbbbbbbk', '..kkkkkkkkk.', '..kggggggk..', '.kkkkkkkkkk.', '.kBBBBBBBBk.', '.kkkkkkkkkk.', '............', '............'],
     ['............', '.....kk.....', '..kk.kGk....', '.kGGkkGk.kk.', '.kGGGkGkkGk.', '..kkGGGGGk..', '....kGGkk...', '...kkkkkk...', '...knnnnk...', '...knnnnk...', '....knnk....', '....kkkk....'],
+    // 1 Dec 2026 (harder): envelope, calculator, alarm clock, scissors, light bulb, key
+    ['............', '............', '.kkkkkkkkkk.', '.kkwwwwwwkk.', '.kwkwwwwkwk.', '.kwwkwwkwwk.', '.kwwwkkwwwk.', '.kwwwwwwwwk.', '.kwwwwwwrrk.', '.kwwwwwwrrk.', '.kkkkkkkkkk.', '............'],
+    ['............', '..kkkkkkkk..', '..kooooook..', '..koGGGGok..', '..kooooook..', '..kowowowk..', '..kooooook..', '..kowowowk..', '..kooooook..', '..kowowork..', '..kkkkkkkk..', '............'],
+    ['............', '.kk......kk.', '.kykkkkkkyk.', '..kwwwwwwk..', '.kwwwkwwwwk.', '.kwwwkwwwwk.', '.kwwwkkkwwk.', '.kwwwwwwwwk.', '..kwwwwwwk..', '...kkkkkk...', '..k......k..', '............'],
+    ['............', '.k........k.', '.kk......kk.', '..kk....kk..', '...kk..kk...', '....kkkk....', '.....kk.....', '....r..r....', '..rrr..rrr..', '.r..r..r..r.', '.r..r..r..r.', '..rr....rr..'],
+    ['....kkkk....', '...kyyyyk...', '..kyyyyyyk..', '..kyywyyyk..', '..kyywyyyk..', '..kyyyyyyk..', '...kyyyyk...', '....kyyk....', '....kggk....', '....kggk....', '.....kk.....', '............'],
+    ['............', '............', '..kkkk......', '.kookkkkkkk.', '.kokkooooook', '.kooookkokok', '..kkkk..k.k.', '............', '............', '............', '............', '............'],
   ];
   const ICON_IMG = ICONS.map(rows => { const c = document.createElement('canvas'); c.width = c.height = 12; const x = c.getContext('2d');
     rows.forEach((r, y) => [...r].forEach((ch, i) => { if (IPAL[ch]) { x.fillStyle = IPAL[ch]; x.fillRect(i, y, 1, 1); } })); return c; });
-  const TINT = ['#fff3cf', '#ffe3df', '#f6e7d8', '#e3ecff', '#fff6d6', '#ffe6f0', '#e1e9fb', '#e2f4e2'];
+  const TINT = ['#fff3cf', '#ffe3df', '#f6e7d8', '#e3ecff', '#fff6d6', '#ffe6f0', '#e1e9fb', '#e2f4e2', '#efe4ff', '#ffe8d1', '#dcf5f2', '#ececec', '#f3f8d2', '#dff3ff'];
 
   root.innerHTML = `<div class="hud"><span data-k="mode"></span><span><span data-k="mvl">ขยับ </span><b data-k="mv">0</b><span data-k="parl"> · เป้า </span><b data-k="par">-</b></span><span><span data-k="lfl">เหลือ </span><b data-k="left">0</b> คู่</span><span data-k="sc"></span><span class="muted g2tip">ลากของไปวางในแนวเดียวกัน ชนแล้วดันไปด้วย · วางได้เฉพาะที่เก็บคู่ได้ · ของเหมือนกันอยู่แถว/คอลัมน์เดียวกันโดยไม่มีอะไรขวาง = หายทั้งคู่ · Z ย้อน · H ใบ้</span></div>`;
   const { cv, ctx, at } = g2canvas(root, W, H), q = k => root.querySelector(`[data-k="${k}"]`), fx = makeFX();
@@ -49,31 +78,38 @@ function deskGame(root, api) {
   let run = { score: 0, n: 0, from: 1 }, card = null;   // ♾️ this run's banked points / levels cleared; card = the "level cleared" card
 
   /* ---------- boards ---------- */
-  // generating is quick (ms) but cache today's daily anyway so reopening the game is instant
-  function board(seed, n, p) {
-    const c = store.get('desk_gen5', null);
-    if (c && c.seed === seed && c.N === n) return c;
-    const b = DC.generate(n, p, seed), rec = { seed, N: n, P: p, g: b.g, par: b.par };
-    if (seed === daySeed) store.set('desk_gen5', rec);
-    return rec;
+  // boards come from DeskBoards (worker); today's daily is also kept in the store so reopening the game is instant
+  function board(seed, n, p, o) {
+    const c = store.get('desk_gen6', null);
+    if (c && c.seed === seed && c.N === n) return Promise.resolve(c);
+    return DeskBoards.get(seed, n, p, o).then(b => { const rec = { seed, N: n, P: p, g: b.g, par: b.par }; if (seed === daySeed) store.set('desk_gen6', rec); return rec; });
   }
   // ♾️ climb: levels 1–5 on 5×5 (6–10 pairs), 6–11 on 6×6 (11–16), then 7×7 (16 pairs, up to 22 from level 18 on)
   const xLv = () => store.get('desk_xlv', 1);
   const xSize = L => L <= 5 ? [5, 5 + L] : L <= 11 ? [6, 5 + L] : [7, Math.min(22, 4 + L)];
-  let L = 0;
+  let L = 0, tok = 0, loading = false;
+  const xOpts = L => DC.OPTS.x(L), xBoard = L => { const [n, p] = xSize(L); return board('desk|x|' + L, n, p, xOpts(L)); };
   function start(m, resume, cont) {
     mode = m; store.set('desk_last', m);
-    const cur = store.get('desk_cur5', null), keep = resume && cur && cur.m === m && (m !== 'day' || cur.seed === daySeed);
+    const cur = store.get('desk_cur6', null), keep = resume && cur && cur.m === m && (m !== 'day' || cur.seed === daySeed);
     L = m === 'x' ? (keep && cur.L ? cur.L : xLv()) : 0;
     if (!cont) run = { score: 0, n: 0, from: L };
     const seed = m === 'day' ? daySeed : m === 'x' ? 'desk|x|' + L : 'desk|p|' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-    const [n, p] = m === 'x' ? xSize(L) : m === 's' ? [5, 8] : [6, 12];
-    B = keep ? { seed: cur.seed, N: cur.N, P: cur.P, g: cur.g, par: cur.par } : board(seed, n, p);
-    N = B.N; CS = BW / N; G = B.g.slice(); path = []; hist = []; hintUsed = false; hintMv = null; sel = -1; won = false; dead = false; msg = null;
-    if (keep) { hintUsed = !!cur.h; for (const [i, d, k] of cur.p) { const r = DC.move(G, N, i, d, k); if (!r) break; hist.push(G); G = r.g; path.push([i, d, k]); } }
-    build(); playing = true; save(); hud();
+    const [n, p] = m === 'x' ? xSize(L) : m === 's' ? [5, 8] : [6, 12], o = m === 'x' ? xOpts(L) : DC.OPTS[m];
+    const my = ++tok;
+    const go = rec => {
+      if (my !== tok) return;   // a newer start won
+      loading = false; card = null; B = rec;
+      N = B.N; CS = BW / N; G = B.g.slice(); path = []; hist = []; hintUsed = false; hintMv = null; sel = -1; won = false; dead = false; msg = null;
+      if (keep) { hintUsed = !!cur.h; for (const [i, d, k] of cur.p) { const r = DC.move(G, N, i, d, k); if (!r) break; hist.push(G); G = r.g; path.push([i, d, k]); } }
+      build(); playing = true; save(); hud();
+      if (m === 'x') xBoard(L + 1);   // the next level builds in the background while this one is played
+    };
+    if (keep) return go({ seed: cur.seed, N: cur.N, P: cur.P, g: cur.g, par: cur.par });
+    loading = true; playing = false; sel = -1; hud();
+    board(seed, n, p, o).then(go);
   }
-  const save = () => store.set('desk_cur5', won ? null : { m: mode, seed: B.seed, N: B.N, P: B.P, g: B.g, par: B.par, p: path, h: hintUsed ? 1 : 0, L });
+  const save = () => store.set('desk_cur6', won ? null : { m: mode, seed: B.seed, N: B.N, P: B.P, g: B.g, par: B.par, p: path, h: hintUsed ? 1 : 0, L });
   function build() { sprites = []; G.forEach((v, i) => { if (v) sprites.push({ t: v, cell: i, px: i % N, py: (i / N) | 0, pop: -((i % N) + ((i / N) | 0)) * .05 }); }); }
   const isDay = () => mode === 'day';
   const dayScore = mv => { const p = B.par, base = mv <= p ? 1000 + (p - mv) * 50 : Math.max(100, 1000 - (mv - p) * 40); return Math.max(100, base - (hintUsed ? 300 : 0)); };
@@ -141,7 +177,7 @@ function deskGame(root, api) {
     hintMv = s[0]; sel = -1;
   }
   function win() {
-    won = true; playing = false; store.set('desk_cur5', null);
+    won = true; playing = false; store.set('desk_cur6', null);
     const mv = path.length;
     for (let k = 0; k < 4; k++) fx.burst(W / 2 + (k - 1.5) * 120, H / 2, { n: 20, colors: CONFETTI, speed: 360, grav: 500, size: 6, shape: 'paper', life: 1.2 });
     if (isDay()) {
@@ -158,7 +194,7 @@ function deskGame(root, api) {
       const [n2] = xSize(L + 1);
       card = { L, st, gain, mv, par: B.par, top, next: `ด่าน ${L + 1} · ${n2}×${n2}${n2 > N ? ' โต๊ะใหญ่ขึ้น!' : ''}`, t0: t };
       api.sfx('level');
-      api.after(1.9, () => { card = null; start('x', false, true); sprites.forEach(s => s.pop -= .25); });
+      api.after(1.9, () => start('x', false, true));   // the card stays up until the next desk is ready
     } else {
       const st = starsFor(mv), score = 30 + st * 30 + (N === 6 ? 30 : 0);
       api.after(1.4, () => api.end(score, `ฝึก ${N}×${N} · ${'⭐'.repeat(st)} · ${mv} ครั้ง (เป้า ${B.par})`, false, { moves: mv, par: B.par, stars: st }));
@@ -275,6 +311,7 @@ function deskGame(root, api) {
         ctx.beginPath(); ctx.moveTo(x + dx * CS * .32, y + dy * CS * .32); ctx.lineTo(ex, ey); ctx.stroke();
         ctx.beginPath(); ctx.moveTo(ex + dx * 11, ey + dy * 11); ctx.lineTo(ex - dy * 11, ey + dx * 11); ctx.lineTo(ex + dy * 11, ey - dx * 11); ctx.fill(); ctx.restore(); }
     }
+    if (loading && !card) { rrect(ctx, W / 2 - 150, BY + BW / 2 - 30, 300, 60, 30, 'rgba(255,255,255,.92)'); txt(ctx, '🗂️ กำลังจัดโต๊ะ…', W / 2, BY + BW / 2, 22, PAL.ink, 'center', 700); }
     if (card) {
       // "level cleared" card: pops in, holds, then the next desk takes over
       const k = Math.min(1, (t - card.t0) / .25), sc = .85 + .15 * (1 - Math.pow(1 - k, 3)), cx = W / 2, cy = H / 2 - 10;
@@ -298,14 +335,14 @@ function deskGame(root, api) {
     const d = fx.step(dt); t += d || 0;
     for (const s of sprites) { if (s.pop < 1) s.pop += dt * 3.4; if (s.shake > 0) s.shake = Math.max(0, s.shake - dt); }
     if (msg) { msg.t -= dt; if (msg.t <= 0) msg = null; }
-    const key = [path.length, sel, dead, won, !!msg, !!hintMv, sprites.length, cv.width, cv.height, api.paused, !!card, L].join();
+    const key = [path.length, sel, dead, won, !!msg, !!hintMv, sprites.length, cv.width, cv.height, api.paused, !!card, L, loading].join();
     if (key !== lastKey) { lastKey = key; wake(); }
-    if (t - stillSince < 2 || sel >= 0 || hintMv || down || zaps.length || card || t < busyT + .5) draw();
+    if (t - stillSince < 2 || sel >= 0 || hintMv || down || zaps.length || card || loading || t < busyT + .5) draw();
   });
   draw();
 
   /* ---------- intro ---------- */
-  const dr = dayRec(), cur = store.get('desk_cur5', null), btns = [];
+  const dr = dayRec(), cur = store.get('desk_cur6', null), btns = [];
   const dayBtn = { label: dr.best ? `📅 ด่านประจำวัน <small>(วันนี้ ${dr.best})</small>` : '📅 ด่านประจำวัน', go() { start('day', !!(cur && cur.m === 'day')); } };
   if (cur && cur.p && cur.p.length && (cur.m !== 'day' || cur.seed === daySeed)) {
     btns.push({ label: cur.m === 'day' ? '▶ เล่นต่อ ด่านประจำวัน' : cur.m === 'x' ? `▶ เล่นต่อ ♾️ ด่าน ${cur.L}` : `▶ เล่นต่อ ฝึก ${cur.N}×${cur.N}`, primary: true, go() { start(cur.m, true); } });
@@ -317,10 +354,11 @@ function deskGame(root, api) {
   if (!btns.some(b => b.label.includes('♾️'))) btns.push(xBtn);
   btns.push({ label: '🎲 ฝึก 5×5', go() { start('s', false); } }, { label: '🎲 ฝึก 6×6', go() { start('m', false); } });
   api.intro({ how: `<p>🗂️ <b>ลากของ</b>บนโต๊ะไปวางตรงไหนก็ได้ในแนวเดียวกัน (บน ล่าง ซ้าย ขวา) ถ้าชนของข้างหน้า จะ<b>ดันทั้งแถวที่ติดกันไปด้วย</b> (ข้ามไม่ได้) · <b>ต้องวางให้มองเห็นของที่เหมือนกัน</b> (แถวหรือคอลัมน์เดียวกัน ไม่มีอะไรขวาง ไม่ต้องติดกัน) ทั้งคู่หายไป (วางที่อื่นไม่ได้) · เก็บโต๊ะให้เกลี้ยง</p>
+      <p>🪤 บางโต๊ะมี<b>กับดัก</b>: เก็บคู่ผิดลำดับแล้วอาจตัน คิดก่อนวาง · ด่านสูงมีของหลายแบบขึ้น (สูงสุด 14 แบบ) คู่ยิ่งหายาก</p>
       <p>🔗 เก็บคู่หนึ่งแล้วทางเปิด คู่อื่นที่มองเห็นกันจะหายต่อเองเป็น<b>ต่อเนื่อง</b> · แตะของ 1 ครั้งจะเห็นช่องสีเหลือง = ช่องที่วางแล้วเก็บคู่ได้</p>
       <p>⏳ ไม่จับเวลา · ↩️ ย้อนได้ไม่จำกัด · ทำได้ใน<b>เป้า</b> = ⭐⭐⭐ · ใบ้ได้สูงสุด ⭐⭐</p>
       <p>📅 <b>ด่านประจำวัน</b> 6×6 เหมือนกันทั้งออฟฟิศ ใช้ครั้งน้อยที่สุดได้อันดับ (ต่ำกว่าเป้า = โบนัส)</p>
       <p>♾️ <b>ไต่ด่าน</b> ด่านต่อกันไม่มีที่สิ้นสุด ผ่านแล้วโต๊ะถัดไปมาต่อเลย แต้มสะสมทั้งรอบ กด ⏹ จบรอบ เมื่ออยากพัก (ออกกลางคันก็ได้เหรียญ) ยิ่งสูงโต๊ะยิ่งใหญ่ ของยิ่งเยอะ · ด่านเลขเดียวกันได้โต๊ะเหมือนกันทุกคน</p>`, buttons: btns });
-  if (window.__TEST__) window.__desk = { act, tap, undo, restart, hint, start, get G() { return G; }, get B() { return B; }, get N() { return N; }, get path() { return path; }, get won() { return won; }, get busy() { return busy(); }, get L() { return L; }, get sprites() { return sprites; }, get sel() { return sel; }, targets, get dead() { return dead; }, get run() { return run; }, get card() { return card; }, endRun, tick(n = 1) { for (let k = 0; k < n; k++) { const d = fx.step(1 / 60); t += d || 0; } } };
+  if (window.__TEST__) window.__desk = { act, tap, undo, restart, hint, start, get G() { return G; }, get B() { return B; }, get N() { return N; }, get path() { return path; }, get won() { return won; }, get busy() { return busy(); }, get L() { return L; }, get sprites() { return sprites; }, get sel() { return sel; }, targets, get dead() { return dead; }, get run() { return run; }, get card() { return card; }, get loading() { return loading; }, endRun, tick(n = 1) { for (let k = 0; k < n; k++) { const d = fx.step(1 / 60); t += d || 0; } } };
   return {};
 }
