@@ -10,6 +10,7 @@
    Push (owner, 1 Dec 2026): a tile that runs into tiles ahead of it pushes the whole touching row ahead along with it
    (only the ones in front, never the ones behind); the row goes as far as its front tile has room. After any move
    every pair of twins that now sees each other clears: the dragged tile's pair first, then the rest as a chain.
+   Match only (owner, 1 Dec 2026): a move is allowed only when it clears at least one pair; no free shuffling.
    Boards come from a seeded generator and are always solver-checked; par = best solution the solver found.
    Everything here is deterministic (same seed → same board + par in every browser), so the daily board is fair.
 ================================================================= */
@@ -48,7 +49,7 @@
     return null;
   }
   // g = flat array N*N, 0 = empty, 1..8 = tile type. Move tile i k cells in direction d (k = 1 … reach), pushing the
-  // touching row ahead. Returns null when it can't go that far. moved = [[from, to], …] for every tile that moved
+  // touching row ahead. Returns null when it can't go that far or clears no pair (match-only rule). moved = [[from, to], …] for every tile that moved
   // (dragged tile first); pairs = every pair that cleared, in order (the dragged tile's own pair first when it has one).
   function move(g, N, i, d, k) {
     if (!g[i] || !(k >= 1) || k > reach(g, N, i, d)) return null;
@@ -57,6 +58,7 @@
     const to = moved[0][1], pairs = [], mate = twin(out, N, to);
     if (mate >= 0) { out[to] = 0; out[mate] = 0; pairs.push([to, mate]); }
     for (let p; (p = seenPair(out, N));) { out[p[0]] = 0; out[p[1]] = 0; pairs.push(p); }
+    if (!pairs.length) return null;
     return { g: out, from: i, to, moved, pairs, d };
   }
   const empty = g => !g.some(v => v);
@@ -99,7 +101,8 @@
       for (let i = 0; i < cur.g.length; i++) {
         if (!cur.g[i]) continue;
         for (let d = 0; d < 4; d++) for (let s = reach(cur.g, N, i, d); s >= 1; s--) {
-          const m = move(cur.g, N, i, d, s), k = m.g.join(','), c = cur.c + 1, old = seen.get(k);
+          const m = move(cur.g, N, i, d, s); if (!m) continue;
+          const k = m.g.join(','), c = cur.c + 1, old = seen.get(k);
           if (old !== undefined && old <= c) continue;
           seen.set(k, c); heap.push({ g: m.g, c, f: c + w * guess(m.g, N), p: cur, mv: [i, d, s] });
         }
@@ -118,6 +121,7 @@
     // only ~2% of random 6×6 layouts have no twins in sight, so layouts are cheap tries; solver runs are capped at 40.
     // Chains can clear several pairs in one move, so a board must still need at least one move per pair (par ≥ P).
     // With pushing (1 Dec 2026) that is rare, so the hardest of the 40 solved layouts is kept (the fallback).
+    // Match-only (1 Dec 2026): every move clears ≥ 1 pair, so par ≤ P; par = P means no chain shortcut was needed.
     const rng = mulberry(hashStr(seed)); let fallback = null, solves = 0;
     for (let t = 0; t < 200000 && solves < 40; t++) {
       const g = new Array(N * N).fill(0), cells = [...g.keys()];
