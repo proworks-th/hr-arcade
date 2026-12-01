@@ -7,6 +7,9 @@
    Match (owner, 30 Nov 2026): twins clear when they SEE each other — same row or column with nothing between them,
    touching or not. The dropped tile matches first; a cleared pair can open a line between other twins, and those
    clear too in the same move (a chain).
+   Push (owner, 1 Dec 2026): a tile that runs into tiles ahead of it pushes the whole touching row ahead along with it
+   (only the ones in front, never the ones behind); the row goes as far as its front tile has room. After any move
+   every pair of twins that now sees each other clears: the dragged tile's pair first, then the rest as a chain.
    Boards come from a seeded generator and are always solver-checked; par = best solution the solver found.
    Everything here is deterministic (same seed → same board + par in every browser), so the daily board is fair.
 ================================================================= */
@@ -17,9 +20,14 @@
   function mulberry(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
   function hashStr(s) { let h = 2166136261; for (const ch of String(s)) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
 
-  // how many empty cells tile i can move in direction d before it hits a tile or the edge
+  // tile i plus the tiles touching it in a row ahead of it in direction d (front last)
+  function block(g, N, i, d) {
+    const [dx, dy] = DIRS[d], out = [i]; let x = i % N, y = (i / N) | 0;
+    for (;;) { x += dx; y += dy; if (x < 0 || y < 0 || x >= N || y >= N || !g[y * N + x]) return out; out.push(y * N + x); }
+  }
+  // how far tile i can move in direction d, pushing the touching row ahead: the empty cells past the front tile
   function reach(g, N, i, d) {
-    const [dx, dy] = DIRS[d]; let x = i % N, y = (i / N) | 0, n = 0;
+    const b = block(g, N, i, d), f = b[b.length - 1], [dx, dy] = DIRS[d]; let x = f % N, y = (f / N) | 0, n = 0;
     for (;;) { x += dx; y += dy; if (x < 0 || y < 0 || x >= N || y >= N || g[y * N + x]) return n; n++; }
   }
   // the first tile cell c sees in direction d (nothing between), or -1
@@ -39,16 +47,17 @@
     for (let i = 0; i < g.length; i++) if (g[i]) for (const d of [1, 2]) { const j = look(g, N, i, d); if (j >= 0 && g[j] === g[i]) return [i, j]; }
     return null;
   }
-  // g = flat array N*N, 0 = empty, 1..8 = tile type. Move tile i k cells in direction d (k = 1 … reach).
-  // Returns null when the tile can't go that far. mate = the twin the dropped tile cleared with (-1 = none);
-  // chain = further pairs that cleared because the line between them opened, in order.
+  // g = flat array N*N, 0 = empty, 1..8 = tile type. Move tile i k cells in direction d (k = 1 … reach), pushing the
+  // touching row ahead. Returns null when it can't go that far. moved = [[from, to], …] for every tile that moved
+  // (dragged tile first); pairs = every pair that cleared, in order (the dragged tile's own pair first when it has one).
   function move(g, N, i, d, k) {
     if (!g[i] || !(k >= 1) || k > reach(g, N, i, d)) return null;
-    const [dx, dy] = DIRS[d], nx = i % N + dx * k, ny = ((i / N) | 0) + dy * k;
-    const out = g.slice(), to = ny * N + nx; out[to] = out[i]; out[i] = 0;
-    const mate = twin(out, N, to), chain = [];
-    if (mate >= 0) { out[to] = 0; out[mate] = 0; for (let p; (p = seenPair(out, N));) { out[p[0]] = 0; out[p[1]] = 0; chain.push(p); } }
-    return { g: out, from: i, to, mate, chain, d };
+    const [dx, dy] = DIRS[d], b = block(g, N, i, d), out = g.slice(), moved = [];
+    for (let n = b.length - 1; n >= 0; n--) { const c = b[n], to = (((c / N) | 0) + dy * k) * N + c % N + dx * k; out[to] = out[c]; out[c] = 0; moved.unshift([c, to]); }
+    const to = moved[0][1], pairs = [], mate = twin(out, N, to);
+    if (mate >= 0) { out[to] = 0; out[mate] = 0; pairs.push([to, mate]); }
+    for (let p; (p = seenPair(out, N));) { out[p[0]] = 0; out[p[1]] = 0; pairs.push(p); }
+    return { g: out, from: i, to, moved, pairs, d };
   }
   const empty = g => !g.some(v => v);
   const left = g => g.reduce((a, v) => a + (v ? 1 : 0), 0) / 2;
@@ -108,6 +117,7 @@
   function generate(N, P, seed) {
     // only ~2% of random 6×6 layouts have no twins in sight, so layouts are cheap tries; solver runs are capped at 40.
     // Chains can clear several pairs in one move, so a board must still need at least one move per pair (par ≥ P).
+    // With pushing (1 Dec 2026) that is rare, so the hardest of the 40 solved layouts is kept (the fallback).
     const rng = mulberry(hashStr(seed)); let fallback = null, solves = 0;
     for (let t = 0; t < 200000 && solves < 40; t++) {
       const g = new Array(N * N).fill(0), cells = [...g.keys()];
@@ -122,6 +132,6 @@
     return fallback && { ...fallback, N, P };
   }
 
-  const API = { DIRS, mulberry, hashStr, reach, look, twin, seenPair, move, empty, left, guess, solve, best, generate };
+  const API = { DIRS, block, mulberry, hashStr, reach, look, twin, seenPair, move, empty, left, guess, solve, best, generate };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.DeskCore = API;
 })(typeof window !== 'undefined' ? window : this);

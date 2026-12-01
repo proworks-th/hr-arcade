@@ -6,6 +6,7 @@
    Owner choices (30 Nov 2026): drag a tile, it follows the pointer along its row/column and stays where you let go
    (first build slid it all the way; owner: "make the square moveable same as the mouse") · twins clear when they see
    each other along a row/column, touching or not; a cleared pair can open more lines = chain · no timer
+   push (owner, 1 Dec 2026): a dragged tile pushes the touching row of tiles ahead of it along with it
    ♾️ endless climb (owner, 30 Nov 2026): no new tiles drop in; level after level of fresh boards, each a bit bigger
    (5×5 → 6×6 → 7×7, 6 → 22 pairs). Level L has the same seed for everyone; the next level to play is saved. (moves vs par) · stationery pixel tiles ·
    📅 daily board = same for everyone and ranked; 🎲 practice boards pay a little and don't rank.
@@ -29,7 +30,7 @@ function deskGame(root, api) {
     rows.forEach((r, y) => [...r].forEach((ch, i) => { if (IPAL[ch]) { x.fillStyle = IPAL[ch]; x.fillRect(i, y, 1, 1); } })); return c; });
   const TINT = ['#fff3cf', '#ffe3df', '#f6e7d8', '#e3ecff', '#fff6d6', '#ffe6f0', '#e1e9fb', '#e2f4e2'];
 
-  root.innerHTML = `<div class="hud"><span data-k="mode"></span><span><span data-k="mvl">ขยับ </span><b data-k="mv">0</b><span data-k="parl"> · เป้า </span><b data-k="par">-</b></span><span><span data-k="lfl">เหลือ </span><b data-k="left">0</b> คู่</span><span data-k="sc"></span><span class="muted g2tip">ลากของไปวางในแนวเดียวกัน · ของเหมือนกันอยู่แถว/คอลัมน์เดียวกันโดยไม่มีอะไรขวาง = หายทั้งคู่ · Z ย้อน · H ใบ้</span></div>`;
+  root.innerHTML = `<div class="hud"><span data-k="mode"></span><span><span data-k="mvl">ขยับ </span><b data-k="mv">0</b><span data-k="parl"> · เป้า </span><b data-k="par">-</b></span><span><span data-k="lfl">เหลือ </span><b data-k="left">0</b> คู่</span><span data-k="sc"></span><span class="muted g2tip">ลากของไปวางในแนวเดียวกัน ชนแล้วดันไปด้วย · ของเหมือนกันอยู่แถว/คอลัมน์เดียวกันโดยไม่มีอะไรขวาง = หายทั้งคู่ · Z ย้อน · H ใบ้</span></div>`;
   const { cv, ctx, at } = g2canvas(root, W, H), q = k => root.querySelector(`[data-k="${k}"]`), fx = makeFX();
   const PAD = [['↩️ ย้อน', () => undo()], ['🔄 เริ่มใหม่', () => restart()], ['💡 ใบ้ <small data-k="hs"></small>', () => hint()]];
   // phone: the three in one row at the bottom of the screen (thumb zone), like prism
@@ -46,10 +47,10 @@ function deskGame(root, api) {
   /* ---------- boards ---------- */
   // generating is quick (ms) but cache today's daily anyway so reopening the game is instant
   function board(seed, n, p) {
-    const c = store.get('desk_gen3', null);
+    const c = store.get('desk_gen4', null);
     if (c && c.seed === seed && c.N === n) return c;
     const b = DC.generate(n, p, seed), rec = { seed, N: n, P: p, g: b.g, par: b.par };
-    if (seed === daySeed) store.set('desk_gen3', rec);
+    if (seed === daySeed) store.set('desk_gen4', rec);
     return rec;
   }
   // ♾️ climb: levels 1–5 on 5×5 (6–10 pairs), 6–11 on 6×6 (11–16), then 7×7 (16 pairs, up to 22 from level 18 on)
@@ -58,7 +59,7 @@ function deskGame(root, api) {
   let L = 0;
   function start(m, resume) {
     mode = m; store.set('desk_last', m);
-    const cur = store.get('desk_cur3', null), keep = resume && cur && cur.m === m && (m !== 'day' || cur.seed === daySeed);
+    const cur = store.get('desk_cur4', null), keep = resume && cur && cur.m === m && (m !== 'day' || cur.seed === daySeed);
     L = m === 'x' ? (keep && cur.L ? cur.L : xLv()) : 0;
     const seed = m === 'day' ? daySeed : m === 'x' ? 'desk|x|' + L : 'desk|p|' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
     const [n, p] = m === 'x' ? xSize(L) : m === 's' ? [5, 8] : [6, 12];
@@ -67,7 +68,7 @@ function deskGame(root, api) {
     if (keep) { hintUsed = !!cur.h; for (const [i, d, k] of cur.p) { const r = DC.move(G, N, i, d, k); if (!r) break; hist.push(G); G = r.g; path.push([i, d, k]); } }
     build(); playing = true; save(); hud();
   }
-  const save = () => store.set('desk_cur3', won ? null : { m: mode, seed: B.seed, N: B.N, P: B.P, g: B.g, par: B.par, p: path, h: hintUsed ? 1 : 0, L });
+  const save = () => store.set('desk_cur4', won ? null : { m: mode, seed: B.seed, N: B.N, P: B.P, g: B.g, par: B.par, p: path, h: hintUsed ? 1 : 0, L });
   function build() { sprites = []; G.forEach((v, i) => { if (v) sprites.push({ t: v, cell: i, px: i % N, py: (i / N) | 0, pop: -((i % N) + ((i / N) | 0)) * .05 }); }); }
   const isDay = () => mode === 'day';
   const dayScore = mv => { const p = B.par, base = mv <= p ? 1000 + (p - mv) * 50 : Math.max(100, 1000 - (mv - p) * 40); return Math.max(100, base - (hintUsed ? 300 : 0)); };
@@ -89,14 +90,17 @@ function deskGame(root, api) {
     const r = DC.move(G, N, i, d, k), sp = spAt(i);
     if (!r) { if (sp) sp.shake = .35; api.sfx('bad'); return false; }
     hist.push(G); G = r.g; path.push([i, d, k]); hintMv = null; msg = null; dead = false;
-    sel = sel === i && r.mate < 0 ? r.to : -1;   // keyboard players keep their tile selected
+    sel = sel === i && !r.pairs.length ? r.to : -1;   // keyboard players keep their tile selected
+    // the dragged tile and the row it pushed slide from wherever the drag left them (all sprites found before any moves)
     const tx = r.to % N, ty = (r.to / N) | 0, dist = Math.abs(tx - sp.px) + Math.abs(ty - sp.py), dur = Math.min(.22, .05 + dist * .04);
-    sp.cell = r.to; sp.from = [sp.px, sp.py]; sp.to = [tx, ty]; sp.t0 = t; sp.dur = dur; busyT = t + dur;
-    api.sfx('tick');
-    if (r.mate >= 0) {
-      // the dropped pair clears, then each chained pair a beat later (a line flashes between the two that matched)
-      const pairs = [[r.to, r.mate], ...r.chain], STEP = .22, last = pairs.length - 1;
-      const dying = pairs.map(([a, b]) => [a === r.to ? sp : spAt(a), spAt(b)]);
+    const sps = r.moved.map(([a]) => spAt(a));
+    r.moved.forEach(([, b], n) => { const x = sps[n]; if (!x) return; x.cell = b; x.from = [x.px, x.py]; x.to = [b % N, (b / N) | 0]; x.t0 = t; x.dur = dur; });
+    busyT = t + dur;
+    api.sfx(r.moved.length > 1 ? 'stamp' : 'tick');
+    if (r.pairs.length) {
+      // the dragged tile's pair clears first, then each further pair a beat later (a line flashes between the two)
+      const pairs = r.pairs, STEP = .22, last = pairs.length - 1;
+      const dying = pairs.map(([a, b]) => [spAt(a), spAt(b)]);
       busyT += .12 + last * STEP;
       pairs.forEach(([a, b], n) => api.after(dur + n * STEP, () => {
         for (const x of dying[n]) if (x) x.die = t;
@@ -109,7 +113,7 @@ function deskGame(root, api) {
       }));
     }
     save(); hud();
-    if (r.mate < 0) setTimeout(checkDead, 30);
+    if (!r.pairs.length) setTimeout(checkDead, 30);
     return true;
   }
   // a dead desk (no way to clear it any more) gets a banner instead of letting people shuffle forever
@@ -131,7 +135,7 @@ function deskGame(root, api) {
     hintMv = s[0]; sel = -1;
   }
   function win() {
-    won = true; playing = false; store.set('desk_cur3', null);
+    won = true; playing = false; store.set('desk_cur4', null);
     const mv = path.length;
     for (let k = 0; k < 4; k++) fx.burst(W / 2 + (k - 1.5) * 120, H / 2, { n: 20, colors: CONFETTI, speed: 360, grav: 500, size: 6, shape: 'paper', life: 1.2 });
     if (isDay()) {
@@ -157,7 +161,7 @@ function deskGame(root, api) {
   cv.addEventListener('pointerdown', e => {
     e.preventDefault(); if (!G) return; try { cv.setPointerCapture(e.pointerId); } catch (_) {}
     const p = at(e), c = cellAt(p), sp = c >= 0 && G[c] && !busy() ? spAt(c) : null;
-    down = { x: p.x, y: p.y, c, sp, axis: null, off: 0, moved: false };
+    down = { x: p.x, y: p.y, c, sp, axis: null, off: 0, moved: false, push: [] };
   });
   cv.addEventListener('pointermove', e => {
     if (!down || !down.sp || busy()) return;
@@ -167,26 +171,31 @@ function deskGame(root, api) {
     if (!down.axis || Math.abs(down.off) < CS * .25) down.axis = Math.abs(dx) >= Math.abs(dy) ? 'x' : 'y';
     const v = down.axis === 'x' ? dx : dy, lo = -DC.reach(G, N, c, down.axis === 'x' ? 3 : 0) * CS, hi = DC.reach(G, N, c, down.axis === 'x' ? 1 : 2) * CS;
     down.off = Math.max(lo, Math.min(hi, v)); down.moved = true; sel = c; hintMv = null;
-    sp.px = c % N + (down.axis === 'x' ? down.off / CS : 0); sp.py = ((c / N) | 0) + (down.axis === 'y' ? down.off / CS : 0); delete sp.t0;
+    // the row of tiles touching it ahead (in the way it is pulled now) moves with it; any left behind go home
+    const dir = down.axis === 'x' ? (down.off >= 0 ? 1 : 3) : (down.off >= 0 ? 2 : 0);
+    const row = down.off ? DC.block(G, N, c, dir).map(spAt).filter(Boolean) : [sp];
+    for (const x of down.push) if (!row.includes(x)) { x.px = x.cell % N; x.py = (x.cell / N) | 0; }
+    for (const x of row) { x.px = x.cell % N + (down.axis === 'x' ? down.off / CS : 0); x.py = ((x.cell / N) | 0) + (down.axis === 'y' ? down.off / CS : 0); delete x.t0; }
+    down.push = row;
   });
   cv.addEventListener('pointerup', () => {
-    if (!down) return; const { c, sp, axis, off, moved } = down; down = null;
+    if (!down) return; const { c, sp, axis, off, moved, push } = down; down = null;
     if (!moved) { tap(c); return; }
     const k = Math.round(off / CS);
-    if (!k) { snapBack(sp); sel = -1; return; }
-    if (!act(c, axis === 'x' ? (k > 0 ? 1 : 3) : (k > 0 ? 2 : 0), Math.abs(k))) snapBack(sp);
+    if (!k) { push.forEach(snapBack); snapBack(sp); sel = -1; return; }
+    if (!act(c, axis === 'x' ? (k > 0 ? 1 : 3) : (k > 0 ? 2 : 0), Math.abs(k))) { push.forEach(snapBack); snapBack(sp); }
     sel = -1;
   });
-  cv.addEventListener('pointercancel', () => { if (down && down.sp) snapBack(down.sp); down = null; });
+  cv.addEventListener('pointercancel', () => { if (down && down.sp) { down.push.forEach(snapBack); snapBack(down.sp); } down = null; });
   // free cells tile i can reach: [cell, d, k]
   const targets = i => { const out = []; for (let d = 0; d < 4; d++) { const [dx, dy] = DC.DIRS[d]; for (let k = 1, n = DC.reach(G, N, i, d); k <= n; k++) out.push([(((i / N) | 0) + dy * k) * N + i % N + dx * k, d, k]); } return out; };
   function tap(c) {
     if (busy()) return;
     if (c < 0) { sel = -1; return; }
-    if (G[c]) { sel = sel === c ? -1 : c; if (sel >= 0) api.sfx('tick'); return; }
+    const tg = sel >= 0 && c !== sel ? targets(sel).find(x => x[0] === c) : null;
+    if (G[c] && !tg) { sel = sel === c ? -1 : c; if (sel >= 0) api.sfx('tick'); return; }
     if (sel < 0) return;
-    const tg = targets(sel).find(x => x[0] === c);
-    if (!tg) { msg = { s: 'วางได้เฉพาะช่องเส้นประ (แนวเดียวกัน ไม่ข้ามของ)', t: 2.5 }; return; }
+    if (!tg) { msg = { s: 'วางได้เฉพาะช่องเส้นประ (แนวเดียวกัน ชนแล้วดันไปด้วย)', t: 2.5 }; return; }
     const i = sel; sel = -1; act(i, tg[1], tg[2]);
   }
   api.onKey(e => {
@@ -232,8 +241,8 @@ function deskGame(root, api) {
       for (let i = 0; i < N * N; i++) rrect(ctx, BX + (i % N) * CS + 5, BY + ((i / N) | 0) * CS + 5, CS - 10, CS - 10, 10, 'rgba(90,55,30,.16)');
       // every free cell the selected tile can go to (dashed outlines); a cell next to its twin glows — show, don't tell
       if (sel >= 0 && G[sel] && !won) for (const [c, d, k] of targets(sel)) { const m = DC.move(G, N, sel, d, k), x = BX + (c % N) * CS, y = BY + ((c / N) | 0) * CS;
-        ctx.save(); ctx.setLineDash([7, 6]); ctx.lineDashOffset = -t * 30; ctx.lineWidth = 3; ctx.strokeStyle = m.mate >= 0 ? PAL.yel : 'rgba(255,255,255,.75)';
-        if (m.mate >= 0) rrect(ctx, x + 7, y + 7, CS - 14, CS - 14, 10, 'rgba(255,214,74,.25)');
+        ctx.save(); ctx.setLineDash([7, 6]); ctx.lineDashOffset = -t * 30; ctx.lineWidth = 3; ctx.strokeStyle = m.pairs.length ? PAL.yel : 'rgba(255,255,255,.75)';
+        if (m.pairs.length) rrect(ctx, x + 7, y + 7, CS - 14, CS - 14, 10, 'rgba(255,214,74,.25)');
         ctx.beginPath(); ctx.roundRect(x + 7, y + 7, CS - 14, CS - 14, 10); ctx.stroke(); ctx.restore(); }
       zaps = zaps.filter(z => t - z.t0 < .4);
       for (const z of zaps) { const k = (t - z.t0) / .4, c = i => [BX + (i % N + .5) * CS, BY + (((i / N) | 0) + .5) * CS], [ax, ay] = c(z.a), [bx, by] = c(z.b);
@@ -266,7 +275,7 @@ function deskGame(root, api) {
   draw();
 
   /* ---------- intro ---------- */
-  const dr = dayRec(), cur = store.get('desk_cur3', null), btns = [];
+  const dr = dayRec(), cur = store.get('desk_cur4', null), btns = [];
   const dayBtn = { label: dr.best ? `📅 ด่านประจำวัน <small>(วันนี้ ${dr.best})</small>` : '📅 ด่านประจำวัน', go() { start('day', !!(cur && cur.m === 'day')); } };
   if (cur && cur.p && cur.p.length && (cur.m !== 'day' || cur.seed === daySeed)) {
     btns.push({ label: cur.m === 'day' ? '▶ เล่นต่อ ด่านประจำวัน' : cur.m === 'x' ? `▶ เล่นต่อ ♾️ ด่าน ${cur.L}` : `▶ เล่นต่อ ฝึก ${cur.N}×${cur.N}`, primary: true, go() { start(cur.m, true); } });
@@ -277,11 +286,11 @@ function deskGame(root, api) {
   const xb = store.get('desk_xtop', 0), xBtn = { label: `♾️ ไต่ด่าน · ด่าน ${xLv()}${xb ? ` <small>(ไกลสุด ${xb})</small>` : ''}`, go() { start('x', false); } };
   if (!btns.some(b => b.label.includes('♾️'))) btns.push(xBtn);
   btns.push({ label: '🎲 ฝึก 5×5', go() { start('s', false); } }, { label: '🎲 ฝึก 6×6', go() { start('m', false); } });
-  api.intro({ how: `<p>🗂️ <b>ลากของ</b>บนโต๊ะไปวางตรงไหนก็ได้ในแนวเดียวกัน (บน ล่าง ซ้าย ขวา) แต่ข้ามของชิ้นอื่นไม่ได้ · วางให้<b>มองเห็นของที่เหมือนกัน</b> (แถวหรือคอลัมน์เดียวกัน ไม่มีอะไรขวาง ไม่ต้องติดกัน) ทั้งคู่หายไป · เก็บโต๊ะให้เกลี้ยง</p>
+  api.intro({ how: `<p>🗂️ <b>ลากของ</b>บนโต๊ะไปวางตรงไหนก็ได้ในแนวเดียวกัน (บน ล่าง ซ้าย ขวา) ถ้าชนของข้างหน้า จะ<b>ดันทั้งแถวที่ติดกันไปด้วย</b> (ข้ามไม่ได้) · วางให้<b>มองเห็นของที่เหมือนกัน</b> (แถวหรือคอลัมน์เดียวกัน ไม่มีอะไรขวาง ไม่ต้องติดกัน) ทั้งคู่หายไป · เก็บโต๊ะให้เกลี้ยง</p>
       <p>🔗 เก็บคู่หนึ่งแล้วทางเปิด คู่อื่นที่มองเห็นกันจะหายต่อเองเป็น<b>ต่อเนื่อง</b> · แตะของ 1 ครั้งจะเห็นเส้นประทุกช่องที่วางได้ ช่องสีเหลือง = วางแล้วเก็บคู่ได้เลย</p>
       <p>⏳ ไม่จับเวลา · ↩️ ย้อนได้ไม่จำกัด · ทำได้ใน<b>เป้า</b> = ⭐⭐⭐ · ใบ้ได้สูงสุด ⭐⭐</p>
       <p>📅 <b>ด่านประจำวัน</b> 6×6 เหมือนกันทั้งออฟฟิศ ใช้ครั้งน้อยที่สุดได้อันดับ (ต่ำกว่าเป้า = โบนัส)</p>
       <p>♾️ <b>ไต่ด่าน</b> ด่านต่อกันไม่มีที่สิ้นสุด ผ่านแล้วขึ้นด่านถัดไป ยิ่งสูงโต๊ะยิ่งใหญ่ ของยิ่งเยอะ · ด่านเลขเดียวกันได้โต๊ะเหมือนกันทุกคน</p>`, buttons: btns });
-  if (window.__TEST__) window.__desk = { act, tap, undo, restart, hint, start, get G() { return G; }, get B() { return B; }, get N() { return N; }, get path() { return path; }, get won() { return won; }, get busy() { return busy(); }, get L() { return L; }, targets, get dead() { return dead; }, tick(n = 1) { for (let k = 0; k < n; k++) { const d = fx.step(1 / 60); t += d || 0; } } };
+  if (window.__TEST__) window.__desk = { act, tap, undo, restart, hint, start, get G() { return G; }, get B() { return B; }, get N() { return N; }, get path() { return path; }, get won() { return won; }, get busy() { return busy(); }, get L() { return L; }, get sprites() { return sprites; }, get sel() { return sel; }, targets, get dead() { return dead; }, tick(n = 1) { for (let k = 0; k < n; k++) { const d = fx.step(1 / 60); t += d || 0; } } };
   return {};
 }
