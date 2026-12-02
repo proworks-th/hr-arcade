@@ -475,6 +475,12 @@ def village(page, base, shot):
     page.wait_for_function('Village._dbg.ready', timeout=8000)
     page.wait_for_timeout(500)
     shot('village')
+    # camera at eye level (2 Dec 2026): once settled, you stand mid-way in the open area under the status panel
+    cam = page.evaluate("(() => { const W = Village._dbg.W, c0 = window.__cb.tick(0).split(' ')[0].split(',').map(Number); W.warp([36, 26]); window.__cb.tick(90); const r = document.querySelector('.vil-mmo .vm-col').getBoundingClientRect(), w = document.querySelector('.vil-wrap').getBoundingClientRect(), m = Village.meAt(); return { top: r.width > w.width * .4 ? r.bottom - w.top : 0, h: w.height, y: m ? m[1] - w.top : null, at: window.__cb.tick(0), ti: Village._dbg.topInset(), back: (W.warp(c0), window.__cb.tick(30)) } })()")
+    mid = (cam['top'] + cam['h']) / 2   # meAt is your head; feet are ~41 world px (2-5 screen px each) lower
+    if cam['y'] is None or not (mid - 41 * 5 - 20 <= cam['y'] <= mid - 41 * 2 + 20):
+        raise AssertionError('camera not at eye level: ' + json.dumps(cam))
+    shot('village-cam')
     # bricks: a weak round gives 1, a good one 3, never more than 12 a day
     b = page.evaluate("(() => { const got = [Prog.award('spot', 60).bricks]; for (let i = 0; i < 6; i++) got.push(Prog.award('spot', 2000).bricks); Village.show(); return { got, ...Prog.bricks() } })()")
     if b['got'][:2] != [1, 3] or sum(b['got']) != 12 or b['got'][-1] != 0 or b['n'] != 12 or b['today'] != 12:

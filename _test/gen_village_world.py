@@ -518,6 +518,10 @@ _eb = '<button class="btn" id="exit" type="button">🚪 ออกไปข้า
 assert body.count(_eb) == 1
 body = body.replace(_eb, _eb + '<button class="btn" id="camb" type="button" hidden>🎯 กลับมาที่ตัวฉัน</button>')
 css += '#camb{position:absolute;left:50%;top:10px;transform:translateX(-50%);z-index:3;min-height:44px;background:var(--pink);color:#fff}#camb[hidden]{display:none}\n'
+# camera at eye level (2 Dec 2026): the farm tool bar is gone, so stop looking 26 px below you; on phones the status panel
+# covers the top, so centre the player in the open area under it (H.topInset = CSS px the panel takes from the top)
+rep("  const camY = me.py + (scene ? 0 : 26);   // at the farm look a little lower, so the tool bar doesn't hide the plots below you",
+    "  const camY = me.py - (H.topInset ? H.topInset() : 0) / 2 / SC;   // player sits mid-way in the open area under the status panel")
 rep("const cam = { x: me.px, y: me.py }, bubbles = [], held = new Set();",
     "const cam = { x: me.px, y: me.py, free: false, ex: 0, ey: 0, eT: 0 }, bubbles = [], held = new Set();")
 rep("  cam.x += (me.px - cam.x) * Math.min(1, dt * 5); cam.y += (camY - cam.y) * Math.min(1, dt * 5);",
