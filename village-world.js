@@ -776,7 +776,7 @@ function frame(now, fixed) {
       || CARS.some(o => o !== c && o.y === c.y && (b => b > -4 && b < 10)(gap(o.d > 0 ? o.x + 2 : o.x + 30)));
     c.s = stop ? Math.max(0, c.s - 160 * dt) : Math.min(c.v, c.s + 40 * dt); c.x += c.d * c.s * dt;
     if (c.d > 0 && c.x > ROAD_X1 + 8) c.x = ROAD_X0 - 40; if (c.d < 0 && c.x < ROAD_X0 - 40) c.x = ROAD_X1 + 8; }
-  const camY = me.py + (scene ? 0 : 26);   // at the farm look a little lower, so the tool bar doesn't hide the plots below you
+  const camY = me.py - (H.topInset ? H.topInset() : 0) / 2 / SC;   // player sits mid-way in the open area under the status panel
   if (!cam.free) { cam.x += (me.px - cam.x) * Math.min(1, dt * 5); cam.y += (camY - cam.y) * Math.min(1, dt * 5); }
   else if ((cam.ex || cam.ey) && performance.now() - cam.eT > 350) { cam.x += cam.ex * 22 * T * dt; cam.y += cam.ey * 22 * T * dt; }   // edge pan after a short rest at the edge
   if (camB.hidden === cam.free) camB.hidden = !cam.free;
