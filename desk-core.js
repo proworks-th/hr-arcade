@@ -14,6 +14,8 @@
    Harder (owner, 1 Dec 2026): up to 14 tile types (fewer twins each) and trap boards — of a dozen solvable layouts
    the generator keeps the one where random play gets stuck most often (stuck rate), stopping early once a layout
    reaches the target for that mode/level. Presets per mode in OPTS.
+   Stuck check (2 Dec 2026): status() tells "no way out" apart from "the solver gave up" — only a sure dead end
+   shows the banner; 🔀 shuffle() re-deals the tiles left on the desk (seeded, solver-checked).
    Boards come from a seeded generator and are always solver-checked; par = best solution the solver found.
    Everything here is deterministic (same seed → same board + par in every browser), so the daily board is fair.
 ================================================================= */
@@ -93,14 +95,15 @@
     }
     get size() { return this.a.length; }
   }
-  // weighted best-first search; returns [[i, d, k], …] or null (no way out, or gave up after `limit` expansions)
-  function solve(g, N, limit = 40000, w = 2) {
+  // weighted best-first search: { path: [[i, d, k], …] } · { dead: true } = searched every reachable desk, no way out ·
+  // { gaveUp: true } = stopped after `limit` expansions without knowing (big desks). Never treat gaveUp as dead.
+  function search(g, N, limit = 40000, w = 2) {
     const heap = new Heap(), seen = new Map(); let n = 0;
     heap.push({ g, c: 0, f: 0, p: null, mv: null }); seen.set(g.join(','), 0);
     while (heap.size) {
       const cur = heap.pop();
-      if (empty(cur.g)) { const path = []; for (let x = cur; x.p; x = x.p) path.push(x.mv); return path.reverse(); }
-      if (++n > limit) return null;
+      if (empty(cur.g)) { const path = []; for (let x = cur; x.p; x = x.p) path.push(x.mv); return { path: path.reverse() }; }
+      if (++n > limit) return { gaveUp: true };
       for (let i = 0; i < cur.g.length; i++) {
         if (!cur.g[i]) continue;
         for (let d = 0; d < 4; d++) for (let s = reach(cur.g, N, i, d); s >= 1; s--) {
@@ -111,7 +114,17 @@
         }
       }
     }
-    return null;
+    return { dead: true };
+  }
+  // the path, or null (no way out, or gave up)
+  function solve(g, N, limit = 40000, w = 2) { return search(g, N, limit, w).path || null; }
+  // can this desk still be cleared? 'ok' (+ path) · 'dead' (sure) · 'unknown' (the search gave up). Tries a careful pass,
+  // then a greedy one that reaches far deeper on big desks. No clearing move at all = dead straight away.
+  function status(g, N, limit = 60000) {
+    if (empty(g)) return { st: 'ok', path: [] };
+    if (!nexts(g, N).length) return { st: 'dead' };
+    let r = search(g, N, limit, 2); if (r.path) return { st: 'ok', path: r.path }; if (r.dead) return { st: 'dead' };
+    r = search(g, N, limit * 2, 4); return r.path ? { st: 'ok', path: r.path } : r.dead ? { st: 'dead' } : { st: 'unknown' };
   }
   // three passes from greedy to careful; keep the shortest
   function best(g, N) {
@@ -159,6 +172,24 @@
     x: L => ({ T: L <= 4 ? 8 : Math.min(14, 8 + ((L - 3) >> 1)), stuck: Math.min(.45, .04 * L) }),
   };
 
-  const API = { DIRS, block, mulberry, hashStr, reach, look, twin, seenPair, move, empty, left, guess, solve, best, nexts, stuckRate, generate, OPTS };
+  // 🔀 shuffle (owner, 2 Dec 2026): the tiles left on the desk go to new random cells — no twins in plain sight, at least
+  // one clearing move, and solver-checked so a shuffle never deals another dead end. Seeded (same desk + seed → same
+  // shuffle) so the daily stays fair. Returns the new desk, or null when no good layout turned up.
+  function shuffle(g, N, seed, tries = 40, limit = 20000) {
+    const rng = mulberry(hashStr(seed)), vals = g.filter(v => v), key = g.join(',');
+    if (!vals.length) return null;
+    for (let t = 0; t < tries; t++) {
+      const out = new Array(N * N).fill(0), cells = [...out.keys()];
+      for (let k = cells.length - 1; k > 0; k--) { const j = (rng() * (k + 1)) | 0; [cells[k], cells[j]] = [cells[j], cells[k]]; }
+      vals.forEach((v, k) => { out[cells[k]] = v; });
+      // a crowded desk almost always deals twins in sight: move one of each such pair to a random cell until none are
+      for (let r = 0, p; r < 400 && (p = seenPair(out, N)); r++) { const a = p[rng() < .5 ? 0 : 1], b = (rng() * out.length) | 0; [out[a], out[b]] = [out[b], out[a]]; }
+      if (seenPair(out, N) || out.join(',') === key || !nexts(out, N).length) continue;
+      const r = search(out, N, limit, 2.5); if (r.path) return out;
+    }
+    return null;
+  }
+
+  const API = { DIRS, block, mulberry, hashStr, reach, look, twin, seenPair, move, empty, left, guess, search, solve, status, best, nexts, stuckRate, generate, shuffle, OPTS };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.DeskCore = API;
 })(typeof window !== 'undefined' ? window : this);
