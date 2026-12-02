@@ -180,11 +180,19 @@ def dungeon_leave(page, base, shot):
     pend = lambda: page.evaluate("store.get('pend', null)")
     runs = lambda: page.evaluate('(Prog.get().dgn && Prog.get().dgn.codex && Prog.get().dgn.codex.runs) || 0')
 
-    def new_run():
+    # CI (2 Dec 2026): this test timed out on GitHub's runner every run since 18 Nov but passes locally. Waits now
+    # allow 15 s and a timeout names the step plus what the page was showing, so the CI log says where it stuck.
+    STATE_JS = '''() => { const s = window.__dgn && __dgn.state(), o = document.querySelector('.overlay');
+      return (s ? `mode=${s.mode} depth=${s.depth}` : 'no __dgn') + ' overlay=' + (o ? o.innerText.replace(/\\s+/g, ' ').slice(0, 60) : '-'); }'''
+    def wait_js(js, step, timeout=15000):
+        try: page.wait_for_function(js, timeout=timeout)
+        except Exception: raise AssertionError(f'{step}: timed out after {timeout // 1000}s; {page.evaluate(STATE_JS)}') from None
+
+    def new_run(step):
         page.evaluate('__app.open("dungeon")')
         page.wait_for_selector('.overlay .btn.primary', timeout=3000)
         page.evaluate('__app.start()')
-        page.wait_for_function('window.__dgn && __dgn.state().mode === "play"', timeout=5000)
+        wait_js('window.__dgn && __dgn.state().mode === "play"', f'run {step} start')
         page.evaluate('__dgn.god(true); __dgn.openDoor()')  # clears B1: the run must be banked now
         page.wait_for_timeout(300)
         if page.evaluate('__dgn.state().mode') == 'pick': page.evaluate('__dgn.pick(0)'); page.wait_for_timeout(200)
@@ -199,7 +207,7 @@ def dungeon_leave(page, base, shot):
     def exit_btn(): return '#gmExit' if page.evaluate("getComputedStyle(document.querySelector('#gmExit')).display !== 'none'") else '#homeBtn'
 
     # 1) 🏠 asks first; เล่นต่อ goes back; ออกและรับรางวัล ends on the result screen and ranks the floor
-    st = new_run()
+    st = new_run(1)
     page.click(exit_btn())
     page.wait_for_selector('.dgn-leave', timeout=2000)
     shot('dungeon-leave-confirm')
@@ -213,11 +221,11 @@ def dungeon_leave(page, base, shot):
     got = coins() - c0
     if got != want(st['score']): errs.append(f"🏠 → leave paid {got}, want {want(st['score'])}")
     if pend(): errs.append('pend must be cleared once the run is paid')
-    page.wait_for_function("document.querySelector('.res [data-a=rk]').textContent.includes('#')", timeout=4000)
+    wait_js("document.querySelector('.res [data-a=rk]').textContent.includes('#')", 'run 1 rank on result')
     page.evaluate('__app.home()')
 
     # 2) another screen opened mid-run (goHome straight, no question): full pay, armoury run recorded, toast
-    st = new_run(); c0, r0 = coins(), runs()
+    st = new_run(2); c0, r0 = coins(), runs()
     page.evaluate('__app.home()')
     page.wait_for_timeout(300)
     got = coins() - c0
@@ -228,7 +236,7 @@ def dungeon_leave(page, base, shot):
     if pend(): errs.append('pend left behind after leaving through another screen')
 
     # 3) phone locked / app switched: banked at once; the pause card's home button asks first too
-    st = new_run()
+    st = new_run(3)
     page.evaluate("__dgn.give('sword', 1)")
     page.evaluate("""() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
       document.dispatchEvent(new Event('visibilitychange')); delete document.hidden; }""")
@@ -244,7 +252,7 @@ def dungeon_leave(page, base, shot):
     banked = pend(); c0 = coins()
     page.reload()
     page.wait_for_function('window.__app', timeout=3000)
-    page.wait_for_function("store.get('pend', null) === null", timeout=8000)
+    wait_js("store.get('pend', null) === null", 'killed tab paid on next visit')
     got = coins() - c0
     if not banked or got != want(banked['stats']['award']): errs.append(f"killed tab: paid {got} for banked {banked}")
     rows = page.evaluate("loadRank().then(R => R.board('dungeon', 'd'))")
