@@ -84,6 +84,8 @@ const Village = (() => {
   const BOARDC = { board: 1 }, NPCC = NPCS.map((N, i) => ({ npc: i }));
 
   const town = new Image(), farm = new Image();
+  let mmoEl = null, mmoSig = '', meAt = null;
+  let navEl = null, navOpen = false;   // hub shortcuts (กาชา/ห้องฉัน/ฟาร์ม/เซฟ + switch) mirrored over the map: the profile bar is hidden in the village   // meAt: your head on screen (wrap px), for the XP drops
   let el = null, cv, ctx, wrapEl, barEl, world = null, wctx, started = false, loaded = 0, bsT = 0, bsSig = '';
   let base, obj, block, Z = 2, dpr = 1, cam = { x: 0, y: 0 }, hits = [], t = 0, last = 0;
   const me = { x: TOWER.door[0], y: TOWER.door[1] + 1, path: [], dir: 'down', sp: 3.2, t: 0 };
@@ -181,12 +183,15 @@ const Village = (() => {
     const pt = myPet(), f = FOOD[k], p = Prog.get(); if (!pt || !f) return;
     if ((pt.fed || 0) - Date.now() > MEAL / 2) return toast(`${pt.n} ยังอิ่มอยู่ ค่อยให้อาหารอีกทีตอนเหลือไม่ถึงครึ่ง`);
     if ((p.coins | 0) < f[0]) return toast('เหรียญไม่พอ');
-    p.coins -= f[0]; pt.fed = Date.now() + MEAL; pt.prem = k === 'p' ? 1 : 0; pt.ml = (pt.ml | 0) + 1; if (k === 'p') pt.pm = (pt.pm | 0) + 1;
+    const fh = typeof Skills !== 'undefined' ? Skills.bonus('pet', 'fedH') : 0;   // pet care Lv 4/10/16/22: +1 h each
+    p.coins -= f[0]; pt.fed = Date.now() + MEAL + fh * 3600e3; pt.prem = k === 'p' ? 1 : 0; pt.ml = (pt.ml | 0) + 1; if (k === 'p') pt.pm = (pt.pm | 0) + 1;
     let m = `${f[2]} ${pt.n} อิ่มแล้ว −${f[0]} 🪙`; const d = bkkDay(), extra = [];
-    if (pt.fd !== d) { pt.fd = d; p.coins += PET_FIND; pt.find = (pt.find | 0) + PET_FIND; extra.push(`คาบเหรียญมาให้ +${PET_FIND} 🪙`); if (typeof Stats !== 'undefined') Stats.econ('in_petfind', PET_FIND); }
+    if (pt.fd !== d) { pt.fd = d; p.coins += PET_FIND; pt.find = (pt.find | 0) + PET_FIND; extra.push(`คาบเหรียญมาให้ +${PET_FIND} 🪙`); if (typeof Stats !== 'undefined') Stats.econ('in_petfind', PET_FIND); pt.fx5 = 1; }
     if (k === 'p' && typeof CROPS !== 'undefined') { const pool = ['car', 'tom', 'chi', 'cor'].filter(id => CROPS[id]), id = pool[Math.floor(Math.random() * pool.length)];
       if (id) { p.farm = p.farm || { plots: [], book: {}, fw: {}, bag: {} }; p.farm.bag = p.farm.bag || {}; p.farm.bag[id] = (p.farm.bag[id] || 0) + 1; extra.push(`ขุดเจอ${CROPS[id][0]} 1 ลูก`); } }
+    const found = pt.fx5; delete pt.fx5;
     p.vil.pet = pt; Prog.put(p); if (typeof Stats !== 'undefined') Stats.econ('out_petfood', f[0]);
+    if (typeof Skills !== 'undefined') Skills.add('pet', (k === 'p' ? 40 : 20) + (found ? 5 : 0), 'feed');   // plan-skills-phase1 §4
     pm.act = k === 'p' ? 'jump' : 'paw'; pm.actT = t; petFx('love', k === 'p' ? 10 : 6); petSave(pt, m + (extra.length ? ' · ' + extra.join(' · ') : ''));
   }
   function renamePet() {
@@ -216,7 +221,7 @@ const Village = (() => {
         <small class="muted">สีขน${COATS[ac][0]} · เลือกสีตอนรับเลี้ยงได้ฟรี</small>
         <button class="btn primary" type="button" data-a="adopt"${coins < PET_PRICE ? ' disabled' : ''}>${APT.icon(ac)} รับเลี้ยง${APT.n}สี${COATS[ac][0]} · 🪙 ${fmtN(PET_PRICE)} (มีอาหารวันแรกให้)</button>${coins < PET_PRICE ? `<p class="vil-need">ขาดอีก 🪙 ${fmtN(PET_PRICE - coins)}</p>` : ''}`;
     } else {
-      const fed = petFed(pt), left = Math.max(0, (pt.fed || 0) - Date.now()), full = Math.round(left / MEAL * 100), canEat = left <= MEAL / 2;
+      const fed = petFed(pt), left = Math.max(0, (pt.fed || 0) - Date.now()), full = Math.min(100, Math.round(left / MEAL * 100)), canEat = left <= MEAL / 2;
       if (!pt.ad) { const p0 = Prog.get(); petBook(p0); Prog.put(p0); pt.ad = p0.vil.pet.ad; }   // older saves: start the pet book today
       const B = petBook(Prog.get()), cy = petTy(pt.type), cc = coatOk(pt.coat), ty = PET_TYPES[petTyPick] ? petTyPick : cy, R = ty === cy ? pt : B[ty], TY = Object.keys(PET_TYPES);
       const pk = COATS[petPick] ? petPick : cc, ac = coatOk(adoptPick.c);
@@ -390,10 +395,22 @@ const Village = (() => {
     const [dx, dy] = KEYS[held[held.length - 1]], nx = Math.round(me.x) + dx, ny = Math.round(me.y) + dy;
     if (walk(nx, ny)) me.path = [[nx, ny]]; else me.dir = dx ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up');
   }
+  // life skills in the village (MMORPG mode, 2 Dec 2026): the title you wear shows over your head, a level-up rings you for everyone
+  const skPres = () => { const sk = Prog.get().sk || {}, tt = typeof Skills !== 'undefined' ? Skills.title() || '' : ''; return { tt, up: sk.upT || 0, au: sk.au ? 1 : 0 }; };
+  function skRing(px, py, since, sc) {             // a gold ring that grows and fades for 3.5 s after a skill level-up
+    const a = (Date.now() - since) / 3500; if (!(a >= 0 && a < 1)) return;
+    ctx.save(); ctx.globalAlpha = 1 - a; ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = 3 * dpr; ctx.shadowColor = '#fff3a0'; ctx.shadowBlur = 10 * dpr;
+    for (const k of [0, .35]) { const r = (8 + (a + k) % 1 * 22) * sc; ctx.beginPath(); ctx.ellipse(px, py, r, r * .45, 0, 0, 7); ctx.stroke(); }
+    ctx.restore();
+  }
+  function skAura(px, py, sc) {                    // Lv 25 in any skill: a soft gold glow under your feet, for good
+    ctx.save(); ctx.globalAlpha = .45 + .15 * Math.sin(t * 2.4); const g = ctx.createRadialGradient(px, py, 0, px, py, 14 * sc);
+    g.addColorStop(0, '#fff3a0'); g.addColorStop(1, 'rgba(255,210,63,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(px, py, 14 * sc, 6 * sc, 0, 0, 7); ctx.fill(); ctx.restore();
+  }
   function send(force) {                          // one write per new target cell (or tab shown/hidden)
     if (!O) return; const tg = me.path.length ? me.path[me.path.length - 1] : [Math.round(me.x), Math.round(me.y)];
-    const v = document.hidden || !visible() ? 0 : 1, pe = petPres(), rd = (W && W.ride) || '', rc = rd ? W.rideCol || '' : '', sig = `${tg[0]},${tg[1]},${v},${pe},${rd},${rc}`; if (!force && sig === sentSig) return; sentSig = sig;
-    O.setPresence({ vx: tg[0], vy: tg[1], v, pe, rd, rc });   // rd = the bike/scooter you're on, so coworkers see it too
+    const v = document.hidden || !visible() ? 0 : 1, pe = petPres(), rd = (W && W.ride) || '', rc = rd ? W.rideCol || '' : '', sk = skPres(), sig = `${tg[0]},${tg[1]},${v},${pe},${rd},${rc},${sk.tt},${sk.up},${sk.au}`; if (!force && sig === sentSig) return; sentSig = sig;
+    O.setPresence({ vx: tg[0], vy: tg[1], v, pe, rd, rc, ...sk });   // tt / up / au: worn title, last skill level-up, Lv 25 aura (skills.js)   // rd = the bike/scooter you're on, so coworkers see it too
   }
   // live coworkers: walk each one to the cell they last sent
   // 🕹️ ตึกเกม: the solo games are machines inside; a coworker playing one keeps standing at it (presence g = game id, vx/vy = the machine)
@@ -432,13 +449,78 @@ const Village = (() => {
 
   /* ---------- unlock (room 22 AND Lv 12) ---------- */
   function lock() { const p = Prog.get(), w = roomW(p.room || {}); return { w, lv: p.lv || 1, ok: w >= UNLOCK_W && (p.lv || 1) >= UNLOCK_LV }; }
+  // MMORPG status card (Ragnarok's info window, small) + a button column + today's goals (2 Dec 2026: the old bar
+  // under the map and the engine's top chips are folded in here, so the village has one HUD in the top-left)
+  let goalOpen = null;
+  const goalsOpen = () => { if (goalOpen === null) { try { const v = localStorage.getItem('hra_vgoal'); goalOpen = v ? v === '1' : !(typeof Phone !== 'undefined' && Phone.touch); } catch (e) { goalOpen = true; } } return goalOpen; };
+  function goalRows() {
+    const Sk = typeof Skills !== 'undefined' ? Skills : null, L = lock(), mL = myLot(), jd = jobsDone().length, B = Prog.bricks(), pt = myPet(), inf = W && W.info ? W.info() : null, rows = [];
+    const r = (a, ic, t, done) => rows.push(`<button class="vm-gr${done ? ' ok' : ''}" type="button"${a ? ` data-a="${a}"` : ''}><span>${ic}</span><span>${t}</span>${done ? '<b>✓</b>' : ''}</button>`);
+    if (loyOn()) r('loy', '🪷', 'ลอยกระทง · ไปที่บึง'); else if (loyPhase() === 'clean') r('loy', '🪷', 'เก็บกระทงหลังงาน');
+    r('board', '📦', `งานส่งของ <b class="${jd < JOB_N ? 'vil-n' : ''}">${jd}/${JOB_N}</b>`, jd >= JOB_N);
+    if (Sk) { const f = Sk.todayLeft('farm'); r('skfarm', '🌱', f ? `การเกษตร ได้อีก ${f} XP` : 'การเกษตร ครบวันนี้', !f); }
+    r('pet', pt ? catIcon(pt.coat, pt.type) : '🐾', pt ? (petFed(pt) ? `${escH(pt.n)} อิ่มอยู่${Sk && Sk.todayLeft('pet') ? ` · ได้อีก ${Sk.todayLeft('pet')} XP` : ''}` : `${escH(pt.n)} หิวแล้ว 💤`) : 'รับเลี้ยงสัตว์', !!pt && petFed(pt) && !(Sk && Sk.todayLeft('pet')));
+    r('', '🧱', `อิฐ เกม ${B.today}/${B.cap} · ถนน ${bricksGot()}/${FLOOR_N}`, B.today >= B.cap && bricksGot() >= FLOOR_N);
+    if (inf && inf.comm) r('skfarm', '🌾', `ไร่ชุมชน ปลูกอยู่ ${inf.grow}/${inf.comm}`);
+    r(mL ? 'home' : '', mL ? '🏠' : L.ok ? '🪧' : '🔒', mL ? `บ้านแปลง ${mL.id} · ${STAGE_TH[mL.stage]}${building(mL) ? ` ${Math.round(pctOf(mL) * 100)}%` : ''}`
+      : L.ok ? 'จองที่ดินได้แล้ว · แตะป้าย 🪧' : `บ้าน: ห้อง ${L.w}/${UNLOCK_W} · Lv ${L.lv}/${UNLOCK_LV}`);
+    return rows;
+  }
+  function renderMMO() {
+    if (!mmoEl || typeof Skills === 'undefined') return; const Sk = Skills, p = Prog.get(), id = Sk.last() || 'farm', d = Sk.DEF[id], x = Sk.next(id), pt = myPet(), g = Sk.unseen().length;
+    const nm = (typeof myName === 'function' && myName()) || 'คุณ', tt = Sk.title() || Prog.title(p.lv || 1), need = typeof needXP === 'function' ? needXP(p.lv || 1) : 0, pf = need ? Math.min(1, (p.xp || 0) / need) : 0;
+    const inf = W && W.info ? W.info() : {}, full = document.getElementById('hub')?.classList.contains('vil-full'), mL = myLot(), open = goalsOpen(), gr = goalRows();
+    const left = gr.filter(h => !h.includes(' ok"')).length;
+    const sig = [pt && petFed(pt), nm, tt, p.lv, Math.round(pf * 1000), id, x.lv, Math.round(x.frac * 1000), g, p.coins | 0, inf.kind, inf.where, inf.tm, full, !!mL, open, pt && pt.coat, gr.join('')].join('|'); if (sig === mmoSig) return; mmoSig = sig;
+    mmoEl.innerHTML = `<div class="vm-col"><button class="vm-card" type="button" data-mmo="sk" aria-label="เปิดโปรไฟล์ · ความชำนาญ"><span class="vm-n"><b>${escH(nm)}</b><i>${escH(tt)}</i></span>
+      <span class="vm-l"><span class="vm-k">Lv ${p.lv || 1}</span><span class="vm-bar"><i style="width:${pf * 100}%"></i></span><small>${(pf * 100).toFixed(1)}%</small></span>
+      <span class="vm-l"><span class="vm-k">${d[3]} Lv ${x.lv}</span><span class="vm-bar sk"><i style="width:${(x.hi ? x.frac : 1) * 100}%"></i></span><small>${x.hi ? (x.frac * 100).toFixed(1) + '%' : 'MAX'}</small></span>
+      <span class="vm-r"><span>🪙 ${fmtN(p.coins | 0)}</span>${inf.kind != null ? `<span title="น้ำใจ">💗 ${fmtN(inf.kind)}</span>` : ''}<span title="อิฐ">🧱 ${fmtN(Prog.bricks().n)}</span></span>
+      ${inf.where ? `<span class="vm-p">${escH(inf.where)}${inf.tm ? ` · ${escH(inf.tm)}` : ''}</span>` : ''}</button>
+      <div class="vm-goals${open ? ' open' : ''}"><button class="vm-gh" type="button" data-a="goals" aria-expanded="${open}">🎯 เป้าวันนี้ <b>${left ? `เหลือ ${left}` : 'ครบ ✓'}</b><span>${open ? '▴' : '▾'}</span></button>${open ? gr.join('') : ''}</div></div>
+      <div class="vm-btns"><button class="vm-star${g ? ' glow' : ''}" type="button" data-mmo="sk" aria-label="ความชำนาญ${g ? ' · มีของปลดล็อกใหม่' : ''}" title="ความชำนาญ (K)">⭐</button>
+      <button class="vm-b" type="button" data-a="bag" title="กระเป๋า (B)" aria-label="กระเป๋า">🎒</button>
+      <button class="vm-b" type="button" data-a="pet" title="สัตว์เลี้ยง" aria-label="สัตว์เลี้ยง${pt && !petFed(pt) ? ' · หิวแล้ว' : ''}">${pt ? catIcon(pt.coat, pt.type) + (petFed(pt) ? '' : '<i class="vm-z">💤</i>') : '🐾'}</button>
+      ${mL ? '<button class="vm-b" type="button" data-a="home" title="บ้านฉัน" aria-label="บ้านฉัน">📍</button>' : ''}
+      <button class="vm-b" type="button" data-a="full" aria-pressed="${!!full}" title="${full ? 'ย่อแผนที่' : 'เต็มจอ'}" aria-label="${full ? 'ย่อแผนที่' : 'ขยายแผนที่เต็มจอ'}">${full ? '🗗' : '⛶'}</button></div>`;
+  }
+  // the hub's profile bar is hidden while the village is open (the status card has the same facts); its shortcut buttons
+  // are mirrored here, top-right on PC, behind one button on phones. Clicks go to the real buttons, so nothing else changes.
+  function renderNav() {
+    if (!navEl) return; const hub = document.getElementById('hub'), src = [...document.querySelectorAll('#hub .me-nav > button')].filter(b => !b.hidden);
+    hub?.classList.toggle('vil-named', !!((typeof myName === 'function' && myName()) || document.getElementById('nameIn')?.value));
+    const tw = document.querySelector('#hub .room-h [data-view=tower]'), dot = src.some(b => /\b(dot|free)\b/.test(b.className) || b.querySelector('i:not([hidden])'));
+    navEl.classList.toggle('open', navOpen);
+    navEl.innerHTML = `<button class="vn-more${dot ? ' vn-dot' : ''}" type="button" data-nav="more" aria-expanded="${navOpen}" aria-label="เมนู ห้องฉัน ฟาร์ม กาชา">🧭</button><div class="vn-row">`
+      + (tw && !tw.hidden ? `<button class="vn-sw" type="button" data-nav="tower" title="ไปตึกออฟฟิศ">🏢<span class="bl"> ตึกออฟฟิศ</span></button>` : '')
+      + `<button type="button" data-px="avaBtn" title="แต่งตัว" aria-label="แต่งตัว">👕<span class="bl">แต่งตัว</span></button>`
+      + src.map(b => `<button type="button" class="${b.className.replace(/\b(dot|free)\b/g, 'vn-dot')}" data-px="${b.id}" title="${escH(b.getAttribute('aria-label') || '')}" aria-label="${escH(b.getAttribute('aria-label') || '')}">${b.innerHTML}</button>`).join('') + '</div>';
+  }
+  function navAct(e) {
+    const b = e.target.closest('[data-nav],[data-px]'); if (!b) return;
+    if (b.dataset.nav === 'more') { navOpen = !navOpen; renderNav(); return; }
+    navOpen = false; renderNav();
+    if (b.dataset.nav === 'tower') { document.querySelector('#hub .room-h [data-view=tower]')?.click(); return; }
+    document.getElementById(b.dataset.px)?.click();
+  }
+  // one handler for the HUD and the phone bar
+  function hudAct(e) {
+    const a = e.target.closest('[data-a]'); if (!a) return false; const k = a.dataset.a;
+    if (k === 'loy') act(loyOn() ? LOYC : CLEANC); else if (k === 'play') act({ alist: 1 }); else if (k === 'home') { const L = myLot(); if (L) act(L); }
+    else if (k === 'pet') act('pet'); else if (k === 'bag') { if (W && W.bag) W.bag(); } else if (k === 'board') act('board'); else if (k === 'full') setFull(); else if (k === 'skfarm') goSkill('farm');
+    else if (k === 'goals') { goalOpen = !goalsOpen(); try { localStorage.setItem('hra_vgoal', goalOpen ? '1' : '0'); } catch (_) {} mmoSig = ''; renderMMO(); }
+    else return false; return true;
+  }
+  // "ไปที่…" from the profile page (Ragnarok Origin's Go): walk to the place; no auto-play
+  function goSkill(id) {
+    if (id === 'farm') { if (W) { W.travel([28, 36]); send(); } else toast('🌾 ไร่ชุมชนอยู่ทางทิศใต้ของหมู่บ้าน'); return; }
+    if (id === 'pet') { if (!myPet()) { toast('ยังไม่มีสัตว์เลี้ยง · รับเลี้ยงได้ที่การ์ด 🐾'); } act('pet'); return; }
+    if (id === 'combat') { Village.arcade('dungeon'); return; }
+  }
   function renderBar() {
-    if (!barEl) return; const L = lock(), ck = b => b ? '✓' : '', B = Prog.bricks(), mL = myLot();
-    const full = document.getElementById('hub')?.classList.contains('vil-full'), jd = jobsDone().length;
-    // phones: the play button leads the bar (2 taps to a game, PRD phone-first 7.3); the long lock line moves to its own row
-    barEl.innerHTML = `${typeof Phone !== 'undefined' && Phone.touch ? '<button class="btn primary vil-play" type="button" data-a="play">เล่นเกม</button>' : ''}${loyOn() ? '<button class="btn sm" type="button" data-a="loy" aria-label="ไปลอยกระทง">🪷<span class="bl"> ลอยกระทง</span></button>' : loyPhase() === 'clean' ? '<button class="btn sm" type="button" data-a="loy" aria-label="ไปเก็บกระทงหลังงาน">🪷<span class="bl"> เก็บกระทง</span></button>' : ''}<button class="btn sm" type="button" data-a="full" aria-pressed="${!!full}" aria-label="${full ? 'ย่อแผนที่' : 'ขยายแผนที่เต็มจอ'}">${full ? '🗗' : '⛶'}<span class="bl"> ${full ? 'ย่อ' : 'เต็มจอ'}</span></button>${mL ? '<button class="btn sm" type="button" data-a="home" aria-label="บ้านฉัน">📍<span class="bl"> บ้านฉัน</span></button>' : ''}<button class="btn sm" type="button" data-a="pet">${(pt => pt ? `${catIcon(pt.coat, pt.type)}<span class="bl"> ${escH(pt.n)}</span>${petFed(pt) ? '' : ' 💤'}` : '🐾<span class="bl"> สัตว์เลี้ยง</span>')(myPet())}</button><span class="vil-brick" title="อิฐได้จากมินิเกม รอบละ 1–3 ก้อน วันละไม่เกิน ${B.cap} + อิฐบนถนนในหมู่บ้านวันละ ${FLOOR_N} ก้อน">🧱 ${fmtN(B.n)} <small>เกม ${B.today}/${B.cap} · ถนน ${bricksGot()}/${FLOOR_N}</small></span><button class="btn sm vil-bd" type="button" data-a="board" aria-label="งานส่งของ ${jd}/${JOB_N}">📦<span class="bl"> ส่งของ</span> <b class="${jd < JOB_N ? 'vil-n' : ''}">${jd}/${JOB_N}</b></button><span class="muted">${mL ? `⭐ บ้านคุณ แปลง ${mL.id} · ${STAGE_TH[mL.stage]}${building(mL) ? ` ${Math.round(pctOf(mL) * 100)}%` : ''}`
-      : L.ok ? '✅ ครบเงื่อนไขแล้ว · แตะป้าย 🪧 เพื่อจองที่ดิน'
-      : `🔒 สร้างบ้านได้เมื่อมีห้อง ${UNLOCK_W} + Lv ${UNLOCK_LV} · ตอนนี้ ห้อง ${L.w}/${UNLOCK_W} ${ck(L.w >= UNLOCK_W)} · Lv ${L.lv}/${UNLOCK_LV} ${ck(L.lv >= UNLOCK_LV)}`}</span>`;
+    if (!barEl) return; const ph = typeof Phone !== 'undefined' && Phone.touch;
+    barEl.hidden = !ph; barEl.innerHTML = ph ? '<button class="btn primary vil-play" type="button" data-a="play">เล่นเกม</button>' : '';
+    mmoSig = ''; renderMMO(); renderNav();
   }
 
   /* ---------- bricks on the roads (3 a day, same spots for everyone) ---------- */
@@ -1285,6 +1367,8 @@ const Village = (() => {
     const p = a.p, who = typeof MI_PEOPLE !== 'undefined' && MI_PEOPLE.includes(p.a) ? p.a : 'adam', an = a.path.length ? 'run' : 'idle_anim', k = W ? 1 : S() * .75;
     const px = sx((a.x + .5) * T), py = sy((a.y + 1) * T - 1);
     ctx.fillStyle = 'rgba(0,0,0,.22)'; ctx.beginPath(); ctx.ellipse(px, sy((a.y + 1) * T - 2), 6 * S(), 2.2 * S(), 0, 0, 7); ctx.fill();
+    if (p.au && p.g === 'village') skAura(px, sy((a.y + 1) * T - 2), W ? 1 : S());
+    if (p.up) skRing(px, sy((a.y + 1) * T - 2), p.up, W ? 1 : S());
     // 🛵 their ride (outdoors only, same as yours): ride behind, rider lifted + clipped at the seat, front of the ride on top
     const rd = W && W.drawRide && p.rd && p.g === 'village' && !W.sceneOf([Math.round(a.x), Math.round(a.y)]) ? p.rd : '', mv = !!a.path.length;
     a.sp = 3.2 * (rd ? W.rideMul(rd) : 1);
@@ -1294,6 +1378,7 @@ const Village = (() => {
     if (typeof drawAcc === 'function') for (const sl of ['f', 'h']) if (p[sl]) drawAcc(ctx, p[sl], who, an2, a.dir, a.t + t, px, py - lift, k);
     if (rd) { ctx.restore(); if (a.dir === 'down') W.drawRide(ctx, RP, rd, false, p.rc); }
     if (p.g !== 'village' && !a.path.length) a.dir = 'up';          // playing a machine in the arcade: face the screen
+    if (p.tt && p.g === 'village') tags.push([px, py - (W ? 47 : 39 * S()), String(p.tt).slice(0, 24), { fs: 9, bg: p.au ? '#ffe08a' : '#fff8e6', line: '#c99a1a' }]);
     tags.push([px, py - (W ? 33 : 25 * S()), p.g !== 'village' ? `🎮 ${p.n || '?'} กำลังเล่น` : `🟢 ${p.n || '?'}${p.lv ? ` Lv${p.lv}` : ''}`, p.g !== 'village' ? { fs: 10, bg: '#fff3c4', line: '#c99a1a', hit: { person: p } } : { fs: 10, bg: '#e8ffe0', line: '#3a9b3a', hit: { person: p } }]);
   }
   function drawTags() {                           // lowest on screen last; nudge a tag up if it would cover one already drawn
@@ -1374,7 +1459,7 @@ const Village = (() => {
   }
   function act(g) {
     if (g === 'tower') { goTo([TOWER.door[0], TOWER.door[1] + 1]); typeof Tower !== 'undefined' && Tower.setView('tower'); return; }
-    if (g === 'pet') { petFx('love', 3); openCard(PETC); return; }
+    if (g === 'pet') { petFx('love', 3); myPet() && typeof Skills !== 'undefined' && Skills.addN('pet', 3, 'pat', 10, 'pat'); openCard(PETC); return; }
     if (g && g.arc != null && W) { W.arcade.walk(g.arc || ''); return; }
     if (g && g.arank) { if (typeof showRanking === 'function') showRanking(); return; }
     if (g && g.alist && W) { W.arcade.to('alist', () => openCard(ARCC)); return; }
@@ -1408,11 +1493,17 @@ const Village = (() => {
     el = document.createElement('section'); el.className = 'village'; el.id = 'village'; el.hidden = true;
     el.innerHTML = `<div class="vil-wrap"><canvas aria-label="แผนที่หมู่บ้าน"></canvas><div class="vil-card" role="dialog" aria-label="ที่ดินและบ้าน" hidden></div></div><div class="vil-bar"></div>`;
     cv = el.querySelector('canvas'); ctx = cv.getContext('2d'); wrapEl = el.querySelector('.vil-wrap'); barEl = el.querySelector('.vil-bar'); cardEl = el.querySelector('.vil-card');
+    mmoEl = document.createElement('div'); mmoEl.className = 'vil-mmo'; wrapEl.append(mmoEl);
+    navEl = document.createElement('div'); navEl.className = 'vil-nav'; wrapEl.append(navEl); navEl.addEventListener('click', navAct);
+    wrapEl.append(barEl);   // the phone's เล่นเกม button floats over the map
+    { const nv = document.querySelector('#hub .me-nav'); if (nv) new MutationObserver(() => renderNav()).observe(nv, { subtree: true, childList: true, attributes: true, characterData: true }); }
+    document.addEventListener('click', e => { if (navOpen && e.target.isConnected && !e.target.closest('.vil-nav')) { navOpen = false; renderNav(); } });
+    mmoEl.addEventListener('click', e => { const b = e.target.closest('[data-mmo]'); if (b && typeof Profile !== 'undefined') { Profile.open(b.dataset.mmo); return; } hudAct(e); });
     cardEl.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b && !b.disabled) cardAct(b.dataset.a, b); });
     cardEl.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'vilPetName') renamePet(); if (e.key === 'Enter' && e.target.id === 'vilLoyWish') loyStart(); });
     cardEl.addEventListener('input', e => { if (e.target.id === 'vilLoyWish') { loyW = e.target.value.slice(0, 40); const c = cardEl.querySelector('[data-loy-len]'); if (c) c.textContent = `${loyW.length}/40`; }
       if (e.target.id === 'vilLoyFq') { loyFq = e.target.value; const q = loyFq.trim().toLowerCase(); cardEl.querySelectorAll('[data-a=loyPick]').forEach(b => { b.hidden = !!q && !b.dataset.n.toLowerCase().includes(q); }); } });
-    barEl.addEventListener('click', e => { if (e.target.closest('[data-a=loy]')) act(loyOn() ? LOYC : CLEANC); if (e.target.closest('[data-a=play]')) act({ alist: 1 }); if (e.target.closest('[data-a=home]')) { const L = myLot(); if (L) act(L); } if (e.target.closest('[data-a=pet]')) act('pet'); if (e.target.closest('[data-a=board]')) act('board'); if (e.target.closest('[data-a=full]')) setFull(); });
+    barEl.addEventListener('click', hudAct);
     sheetSwipe(cardEl, closeCard);
     try { if (localStorage.getItem('vilFull')) document.getElementById('hub')?.classList.add('vil-full'); } catch (e) { /* private window */ }
     el.addEventListener('keydown', e => { if (e.key === 'Escape') closeCard(); });
@@ -1504,7 +1595,10 @@ const Village = (() => {
         tags.push([sx((scn.party[0] + .5) * T), sy(scn.party[1] * T - 16), on ? '🎉 กำลังเล่น! เข้าเลย' : `🎉 ห้องปาร์ตี้${n ? ` · ${n} คน` : ''}`,
           { fs: 10, bg: on ? '#ffd84d' : '#ffe0ea', line: on ? '#c99a1a' : '#d14d72', hit: { party: 1 } }]); }
     }
-    drawTags(); arcNear(scn);
+    if (W.me && typeof Skills !== 'undefined') { const sk = Prog.get().sk || {}, fx = sx(W.me.px), fy = sy(W.me.py + 3), tt = Skills.title();
+      if (sk.au) skAura(fx, fy, S()); if (sk.upT) skRing(fx, fy, sk.upT, S()); meAt = [fx / dpr, sy(W.me.py + 3 - 44) / dpr];
+      if (tt) tags.push([fx, sy(W.me.py + 3 - 33), tt, { fs: 9, bg: sk.au ? '#ffe08a' : '#fff8e6', line: '#c99a1a' }]); }
+    drawTags(); arcNear(scn); renderMMO();
   }
   const HOOKS = {
     lots: () => LOTS.map(L => { const o = { id: L.id, x: L.x, y: L.y, stage: L.stage, owner: L.n || '', rc: roofOf(L), wc: wallOf(L), xs: String(L.xs || ''), building: L.stage ? building(L) : false,
@@ -1594,6 +1688,7 @@ const Village = (() => {
     mount(slot) { if (!slot) return; if (!on()) { slot.remove(); return; } if (!el) build(); slot.replaceWith(el); renderBar(); },
     show() { if (!el) return; start(); renderBar(); requestAnimationFrame(() => { resize(); if (world) cam = camTarget(); send(true); }); },
     setGarden, needs,
+    hud: () => renderMMO(), meAt() { if (!meAt || !wrapEl || !visible()) return null; const r = wrapEl.getBoundingClientRect(); return r.width ? [r.left + meAt[0], r.top + meAt[1]] : null; }, go: id => goSkill(id), presence: () => send(true),
     // walk into 🕹️ ตึกเกม (to a machine when id is given); waits for the engine to load the first time
     party(n = 0) { if (W && W.arcade) return void W.arcade.to('party', partyIn); if (n < 60) setTimeout(() => Village.party(n + 1), 150); },
     arcade(id, n = 0) { if (W && W.arcade) return void W.arcade.walk(id || ''); if (n < 60) setTimeout(() => Village.arcade(id, n + 1), 150); },

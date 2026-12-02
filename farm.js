@@ -42,7 +42,11 @@ const WATER_CUT = .15, WATER_MAX = 3, FRIEND_WATER_DAY = 20, GIFT_DAY = 10, SPRI
 // plots per room width (office.js ROOM_SIZES)
 const PLOTS_FOR = { 12: 4, 15: 6, 18: 8, 22: 10 };
 const plotsFor = w => PLOTS_FOR[w] || 4;
-const growMs = (plot, fw = 0) => CROPS[plot.c][1] * 60e3 * (1 - WATER_CUT * Math.min(WATER_MAX, (plot.w ? 1 : 0) + fw));
+// plot.g = the planter's farming grow bonus when planted (skills.js, max 10%), stored so every viewer sees the same ripe time
+const growMs = (plot, fw = 0) => CROPS[plot.c][1] * 60e3 * (1 - WATER_CUT * Math.min(WATER_MAX, (plot.w ? 1 : 0) + fw)) * (1 - Math.min(.1, plot.g || 0));
+const SK = typeof Skills !== 'undefined' ? Skills : null;
+// farming skill XP for one harvest: 2 + grow minutes ÷ 6 (ผักบุ้ง 3 · แครอท 5 · แตงโม 32), mutant +5 (plan-skills-phase1 §4)
+const farmXP = (c, mut) => Math.round(2 + CROPS[c][1] / 6) + (mut ? 5 : 0);
 const ripeAt = (plot, fw) => plot.t + growMs(plot, fw);
 const mmss = ms => { const s = Math.max(0, Math.ceil(ms / 1000)), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60);
   return h ? `${h} ชม. ${m} น.` : m >= 1 ? `${m}:${String(s % 60).padStart(2, '0')}` : `${s} วิ`; };
@@ -292,7 +296,7 @@ function farmMount(root, api) {
     if (!okSeed(id)) { toast(SIG.includes(id) ? `${c[0]}เป็นผลไม้ประจำตัวของคนอื่น` : `ปลดล็อก${c[0]}ที่ Lv ${c[4]}`); return false; }
     if (p.coins < c[2]) { if (!quiet) toast(`เหรียญไม่พอซื้อเมล็ด${c[0]} (🪙 ${c[2]})`); return false; }
     p.coins -= c[2]; store.set('prog', p); typeof Stats !== 'undefined' && Stats.econ('out_seed', c[2]); typeof Stats !== 'undefined' && Stats.econ('plant');
-    f.plots[i] = { c: id, t: Date.now(), w: f.spr ? 1 : 0 }; delete f.fw[i];
+    f.plots[i] = { c: id, t: Date.now(), w: f.spr ? 1 : 0 }; delete f.fw[i]; const g = SK ? SK.bonus('farm', 'grow') : 0; if (g) f.plots[i].g = g;
     clearW(i);
     if (!quiet) { walkTo(i); api.sfx('tick'); pop(i, `−${c[2]} 🪙`, PAL.green); }
     return true;
@@ -306,14 +310,16 @@ function farmMount(root, api) {
   function harvest(i, quiet) {
     const pl = f.plots[i], c = CROPS[pl.c], m = MUT_AT(pl, fwMine(i)), key = pl.c + (m ? '.' + m : ''), xp = CROP_XP[pl.c] || Math.round((c[3] - c[2]) / 3) + 1;
     const b = f.book[pl.c] || (f.book[pl.c] = [0, 0]); b[0]++; if (m) { b[1] = (b[1] || 0) + 1; (b[3] = b[3] || {})[m] = 1; }
-    f.bag[key] = (f.bag[key] || 0) + 1; Awards.add('farm', 1);
+    const ex = SK && Math.random() < SK.bonus('farm', 'extra') ? 1 : 0;   // farming Lv 13+: a chance of one more
+    f.bag[key] = (f.bag[key] || 0) + 1 + ex; Awards.add('farm', 1);
+    if (SK) { SK.crop(pl.c); SK.add('farm', farmXP(pl.c, m), 'harvest'); }
     if (typeof Stats !== 'undefined') { Stats.econ('harvest'); Stats.econ('h_' + pl.c); if (m) Stats.econ('mutant'); }
     f.plots[i] = null; delete f.fw[i];
     clearW(i);
     const pp = Prog.get(); pp.farm = f; store.set('prog', pp);
     Prog.give(0, xp); p = Prog.get();
     if (!quiet) { walkTo(i); api.sfx(m ? 'level' : 'good'); }
-    pop(i, m ? `${WEATHER[weatherAt(ripeAt(pl, fwMine(i)))][1]} ${bagName(key)}!` : `+1 ${c[0]}`, m ? PAL.orange : PAL.ink);
+    pop(i, m ? `${WEATHER[weatherAt(ripeAt(pl, fwMine(i)))][1]} ${bagName(key)}!` : `+${1 + ex} ${c[0]}${ex ? ' 🍀' : ''}`, m ? PAL.orange : PAL.ink);
     const r = plotRect(i); fx.burst(r.x + r.w / 2, r.y + 24, { n: m ? 30 : 12, colors: m ? CONFETTI : ['#21c07a', '#ffd23f', '#fff'] });
     if (m && m !== 'w' && nm) loadOnline().then(O => O.pushFeed(`${m === 'r' ? '🌈' : '✨'} ${nm} ได้${bagName(key)}จาก${Farm.home() ? 'สวนข้างบ้าน' : 'ฟาร์มดาดฟ้า'}!`, nm, myAva())).catch(() => {});
     return key;
@@ -486,7 +492,7 @@ function farmMount(root, api) {
     walkTo(i); api.sfx('tick'); splash(i);
     O.water(visit.k, i, nm, pl.t).then(() => {
       const d = store.get('farmWD', { d: '', n: 0 }), day = new Date().toDateString(); if (d.d !== day) { d.d = day; d.n = 0; }
-      Awards.add('help', 1); typeof Stats !== 'undefined' && Stats.econ('water');
+      Awards.add('help', 1); typeof Stats !== 'undefined' && Stats.econ('water'); SK && SK.addN('farm', 2, 'fw', 10, 'water');
       if (d.n < FRIEND_WATER_DAY) { d.n++; store.set('farmWD', d); Prog.give(2, 1, 'help'); pop(i, '💧 +2 🪙', PAL.blue); } else pop(i, '💧 ขอบคุณ!', PAL.blue);
       render();
     }).catch(() => { delete visit.w[i][myKey]; toast('รดน้ำไม่สำเร็จ (เน็ตหลุด?)'); });

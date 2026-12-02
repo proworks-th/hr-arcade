@@ -40,6 +40,11 @@ assert body.count(_clk) == 1
 body = re.sub(r'(<span id="where">หมู่บ้าน</span>)(</div>\s*)' + re.escape(_clk), r'\1 · 🕒 <b id="tm"></b>\2<div id="clock" hidden><input id="hour"', body)
 assert body.count('id="tm"') == 1 and '<div id="clock" hidden>' in body
 css += '#farmhud{top:60px}\n#toast{top:108px}\n#title{font-size:13px}\n'
+css += '#title,#farmhud{display:none!important}\n'   # village.js status card carries place, time, coins, kindness, farm
+css += '@media (min-width:720px){.side{top:60px}}\n'   # village.js puts the hub shortcuts row above the side buttons (2 Dec 2026)
+css += '@media (max-width:719px){#hotwrap{bottom:70px}}\n'   # the phone's เล่นเกม button sits bottom-left
+# smart tap (2 Dec 2026): no hot bar; the bottom shows one seed chip, only while you stand near farm plots
+css += '.seedchip{min-height:44px;padding:4px 14px;font:inherit;font-weight:700;font-size:13px;background:#f3e2c2;border:2px solid #3a2a20;border-radius:999px;box-shadow:0 3px 0 #3a2a2066;cursor:pointer;color:var(--ink);display:flex;align-items:center;gap:6px}.seedchip img{width:24px;height:24px;image-rendering:pixelated}#selname{display:none}#tools{background:none;border:0;box-shadow:none;padding:0}.grid6.bag>.slot:nth-child(-n+6){background:#f3e2c2}\n'
 
 # ---------------- wrapper ----------------
 rep("(async () => {\n", "return (async () => {\n", 1)
@@ -250,8 +255,8 @@ rep("if (s && s.plots) { Object.assign(F, s.F);", "if (s && s.plots) { const { c
 # act() gets a dry run (rules only, no bag / coin changes) so a transaction can test the rules on the server's copy of a plot
 rep("function act(k, p, tool, seed) {", "function act(k, p, tool, seed, dry) {")
 rep("takeFrom(BAG, 's:' + seed, 1, F.sel); }", "if (!dry) takeFrom(BAG, 's:' + seed, 1, F.sel); }")
-rep("F.fwN++; F.coins += 3; F.kind++; }", "if (!dry) { F.fwN++; F.coins += 3; F.kind++; } }")
-rep("if (k === 'me') addTo(BAG, c, yd);", "if (k === 'me' && !dry) addTo(BAG, c, yd);")
+rep("F.fwN++; F.coins += 3; F.kind++; }", "if (!dry) { F.fwN++; F.coins += 3; F.kind++; typeof Skills !== 'undefined' && Skills.addN('farm', 2, 'fw', 10, 'water'); } }")
+rep("if (k === 'me') addTo(BAG, c, yd);", "if (k === 'me' && !dry) { addTo(BAG, c, yd); if (typeof Skills !== 'undefined') { Skills.crop(c); Skills.add('farm', farmXP(c), 'harvest'); } }")
 LIVE_JS = r"""// ---- live community farm: every player works the same plots (rooms/_vil/cfarm/{x_y}); plots are kept forever, anyone may pick a ripe crop.
 // Each tap is a transaction that runs act() on the server's copy first (dry), and only after it commits runs again here for the bag / coins.
 let LIVE = false, LIVEO = false, KEY = '', OFF = 0;
@@ -596,6 +601,42 @@ rep("function frontPlot() {",
 css += ('button{transition:transform .08s}button:not(#exit):not(#camb):active{transform:scale(.93)}#exit:active,#camb:active{transform:translateX(-50%) scale(.93)}'
         '#camb:not([hidden]){animation:cbIn .28s cubic-bezier(.3,1.6,.5,1)}@keyframes cbIn{from{transform:translateX(-50%) scale(.4);opacity:0}}\n')
 
+# ---------------- smart tap, no hot bar (owner, 2 Dec 2026) ----------------
+# tapping a plot does its next step: weedy → till, tilled → plant your chosen seed, growing → water, ripe → harvest.
+# Tools and seeds may sit anywhere in the bag. The first planting (or when that seed runs out) opens a seed picker.
+rep("    const tool = ripe(p) ? 'hand' : id === 'hoe' || id === 'can' ? id : isSeed(id) ? 'seed' : 'hand';\n",
+    "    const tool = smartTool(p), sd = tool === 'seed' ? pickSeed() : null;\n    if (tool === 'seed' && !sd) return seedCard(p);\n")
+rep("doAct(p, tool, isSeed(id) ? seedOf(id) : null).then(r => {", "doAct(p, tool, sd).then(r => {")
+rep("function useItem(p) { const id = heldId();",
+    "const mayPlant = p => p.home ? p.o === 'me' : !!p.o;\n"
+    "function smartTool(p) { return ripe(p) ? 'hand' : !p.o ? 'hoe' : !p.c ? (mayPlant(p) ? 'seed' : 'hand') : 'can'; }\n"
+    "function pickSeed() { return F.seed && count(BAG, 's:' + F.seed) ? F.seed : null; }\n"
+    "// seed picker: one button per seed kind in the bag; picking plants on the plot you tapped (if any) and is remembered\n"
+    "function seedCard(p) { openN = null; card.dataset.k = 'seeds'; card.anchor = null;\n"
+    "  const ids = [...new Set(BAG.filter(x => x && isSeed(x.id)).map(x => x.id))];\n"
+    "  card.innerHTML = `<h3>🌱 เลือกเมล็ดที่จะปลูก</h3><p class=\"sub\">${ids.length ? 'แตะแปลงที่พรวนแล้ว จะปลูกเมล็ดนี้ให้เลย · เปลี่ยนได้ที่ปุ่มเมล็ดด้านล่าง' : 'ไม่มีเมล็ดในกระเป๋า — ซื้อที่ 🛒 ร้านเมล็ด'}</p>`\n"
+    "    + (ids.length ? `<div class=\"grid6\">${ids.map(id => slotHTML(BAG, BAG.findIndex(x => x && x.id === id), 'sd', seedOf(id) === F.seed).replace('<button', `<button title=\"${cropName(seedOf(id))} ×${count(BAG, id)}\"`)).join('')}</div>` : '')\n"
+    "    + `<div class=\"row\">${ids.length ? '' : '<button data-a=\"shop\">🛒 ไปร้านเมล็ด</button>'}<button data-a=\"x\">ปิด</button></div>`;\n"
+    "  card.style.display = 'block';\n"
+    "  card.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.a === 'x') return closeCard();\n"
+    "    if (b.dataset.a === 'shop') { closeCard(); return travel(me, SPOTS.shop); }\n"
+    "    if (b.dataset.k === 'sd') { const x = BAG[+b.dataset.i]; if (!x) return; F.seed = seedOf(x.id); save(); hud(); closeCard(); if (p) useItem(p); } }; }\n"
+    "function useItem(p) {")
+rep("  toolsEl.innerHTML = BAG.slice(0, HOT).map((x, i) => slotHTML(BAG, i, 'h').replace('class=\"slot', `class=\"slot${F.sel === i ? ' on' : ''}`).replace('</button>', typeof Phone !== 'undefined' && Phone.touch ? '</button>' : `<span class=\"k\">${i + 1}</span></button>`)).join('')   // no key numbers on touch (PRD phone-first 7.3)\n"
+    "    + '<button class=\"slot bagb\" data-a=\"bag\" aria-label=\"กระเป๋า\">🎒</button>';\n"
+    "  const s = BAG[F.sel]; selEl.textContent = s ? itemName(s.id) + (s.n > 1 ? ' ×' + s.n : '') : '✋ มือเปล่า'; }",
+    "  const sd = pickSeed(), sn = sd ? count(BAG, 's:' + sd) : 0;\n"
+    "  toolsEl.innerHTML = `<button class=\"seedchip\" type=\"button\" data-a=\"seeds\" aria-label=\"เลือกเมล็ด\">🌱 ${sd ? `${cropName(sd)} ×${sn}` : 'เลือกเมล็ด'} ▾</button>`; }")
+rep("toolsEl.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.a === 'bag') return card.dataset.k === 'bag' && card.style.display === 'block' ? closeCard() : bagCard(); F.sel = +b.dataset.i; hud(); };",
+    "toolsEl.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.a === 'seeds') return card.dataset.k === 'seeds' && card.style.display === 'block' ? closeCard() : seedCard(null); };")
+rep("  hotEl.style.display = scene ? 'none' : 'flex';", "  hotEl.style.display = !scene && nearFarm() ? 'flex' : 'none';")
+rep("function frontPlot() {", "function nearFarm() { const [cx, cy] = cellOf(me); return PLOTS.some(p => Math.abs(p.x - cx) <= 4 && Math.abs(p.y - cy) <= 4); }\nfunction frontPlot() {")
+rep("<p class=\"sub\">แถวบน = แถบด่วน (กด 1–6) · แตะของเพื่อหยิบ", "<p class=\"sub\">แปลงผักไม่ต้องถือของ แตะแปลงได้เลย · แตะของเพื่อหยิบ")
+rep("${x && bagPick >= HOT ? '<button data-a=\"hot\">⬆️ ย้ายไปแถบด่วน</button>' : ''}", "")
+rep(" ช่อง · แถวบน = แถบด่วน</small>", " ช่อง</small>")
+rep("addTo(BAG, 's:' + id, shopQty); holdFor('seed');", "addTo(BAG, 's:' + id, shopQty); F.seed = id;")
+rep("function holdFor(h) {", "function holdFor(h) { return;   // no hot bar any more: a plot tap picks the tool itself\n")
+
 # ---------------- start + API ----------------
 rep("window.__cb = { DAY_MS,", "if (window.__TEST__) window.__cb = { DAY_MS,")
 API = r"""// rebuild the static world when the live lots change (stage, colours, garden size); community plots and the room you stand in are kept
@@ -614,7 +655,10 @@ function playAt(M, cb) { closeCard(); const st = M.st || [M.x, M.y + 1], here = 
   const go2 = () => { if (!here()) return; me.dir = M.st ? 'right' : 'up'; if (cb) cb(); else if (M.id) H.play(M.id); };
   if (here() && !me.path.length) return go2(); travel(me, st, go2); }
 return { me, held, C, R,
+  // the village status card (village.js renderMMO) shows these, so the old place/time and coins chips are hidden (2 Dec 2026)
+  info: () => ({ where: whereEl.textContent, tm: tmEl.textContent, kind: F.kind, grow: growingN(), comm: COMM().length }),
   // board deliveries (village.js) also use vegetables harvested here: count / take '<crop>' from the bag
+  bag: () => card.dataset.k === 'bag' && card.style.display === 'block' ? closeCard() : bagCard(),
   bagN: id => count(BAG, id), bagTake(id, n) { if (count(BAG, id) < n) return false; takeFrom(BAG, id, n); save(); hud(); return true; },
   arcade: { room: arcRoom, walk(id, cb) { const r = arcRoom(); if (!r) return false; const M = r.mach.find(m => m.id === id); warpArc();
     if (M) playAt(M, cb); else if (id && H.games().some(g => g.id === id)) { closeCard(); H.play(id); }   // a game without a cabinet still starts

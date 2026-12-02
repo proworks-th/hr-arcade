@@ -322,9 +322,9 @@ const Dungeon = {
       codex.runs++; codex.kills += S.kills; codex.best = Math.max(codex.best, deep); store2.set(CODEX, codex);
       // combat skill XP (lasting perks), then the hub's results card: the ranked number is the deepest floor,
       // the pay comes from the run score (office.js PAY_RULES.dungeon: score ÷ 20 through the soft cap, no ×2, no bricks)
-      const xp = sk ? sk.add('combat', 10 + S.kills + deep * 5) : null;
+      const xp = sk ? sk.add('combat', 10 + S.kills + deep * 5, 'run') : null;
       const arms = Object.entries(S.arms).map(([k, a]) => a.evo ? DD.ARMS[k].evo.name : `${DD.ARMS[k].name} Lv ${a.lv}`).join(', ');
-      api.end(deep, `${msg} · คะแนน ${fmt(S.score)} · ปราบ ${S.kills} ตัว${xp ? ` · XP การต่อสู้ ${xp.got ? '+' + xp.got : 'ครบวันนี้'}${xp.up ? ` · ขึ้นขั้น ${xp.up}!` : ''}` : ''}`, false,
+      api.end(deep, `${msg} · คะแนน ${fmt(S.score)} · ปราบ ${S.kills} ตัว${xp ? ` · XP การต่อสู้ ${xp.got ? '+' + xp.got : 'ครบวันนี้'}${xp.up ? ` · การต่อสู้ Lv ${xp.up}!` : ''}` : ''}`, false,
         { award: S.score, floor: deep, kills: S.kills, by: S.by, arms: S.arms, pas: S.pas, lv: S.lv, build: arms, xp,
           secs: Math.round((performance.now() - S.t0) / 1000), best: Math.max(best, deep), newBest: deep > best, codex });
     }

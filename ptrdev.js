@@ -30,9 +30,9 @@
     if (typeof Skills === 'undefined') return '<p class="muted">ไม่มีระบบทักษะ</p>';
     const p = Prog.get(), xp = (p.sk && p.sk.xp) || {};
     return '<div class="grid">' + Object.keys(Skills.DEF).map(id => {
-      const t = Skills.TIER_XP.filter(n => (xp[id] || 0) >= n).length, names = Skills.DEF[id][2];
-      return `<label for="dvSk_${id}">${Skills.DEF[id][0]}</label><select id="dvSk_${id}" data-sk="${id}">${[0, ...names.map((_, i) => i + 1)].map(i =>
-        `<option value="${i}"${i === t ? ' selected' : ''}>${i ? `ขั้น ${i} · ${names[i - 1]}` : 'ยังไม่เริ่ม'}</option>`).join('')}</select>`;
+      const t = Skills.lvOf(xp[id] || 0), names = Skills.DEF[id][2], tl = L => { const i = Skills.TITLE_LV.indexOf(L); return i >= 0 ? ' · ' + names[i] : ''; };
+      return `<label for="dvSk_${id}">${Skills.DEF[id][0]}</label><select id="dvSk_${id}" data-sk="${id}">${Array.from({ length: Skills.MAX + 1 }, (_, i) => i).map(i =>
+        `<option value="${i}"${i === t ? ' selected' : ''}>${i ? `Lv ${i}${tl(i)}` : 'ยังไม่เริ่ม'}</option>`).join('')}</select>`;
     }).join('') + '</div>';
   }
   function render() {
@@ -113,7 +113,7 @@
     render();
   }
   function onChange(e) { const s = e.target.closest('select[data-sk]'); if (!s) return; const p = Prog.get(), t = +s.value;
-    p.sk = p.sk || { xp: {}, today: {} }; p.sk.xp = p.sk.xp || {}; p.sk.xp[s.dataset.sk] = t ? Skills.TIER_XP[t - 1] : 0; Prog.put(p); say(`${Skills.DEF[s.dataset.sk][0]} ขั้น ${t}`); }
+    p.sk = p.sk || { xp: {}, today: {} }; p.sk.xp = p.sk.xp || {}; p.sk.xp[s.dataset.sk] = t ? Math.max(1, Skills.LV_XP[t]) : 0; Prog.put(p); say(`${Skills.DEF[s.dataset.sk][0]} Lv ${t}`); typeof Profile !== 'undefined' && Profile.paintMe(); }
   function tick() { if (!el) return; const w = W(), m = w && w.me, out = el.querySelector('[data-pos]'); if (out) out.textContent = m ? `x ${Math.floor(m.px / 16)}, y ${Math.floor(m.py / 16)}` : '–'; }
   function open(btn) { opener = btn || opener;
     if (!document.getElementById('ptrDevCss')) { const st = document.createElement('style'); st.id = 'ptrDevCss'; st.textContent = CSS; document.head.appendChild(st); }

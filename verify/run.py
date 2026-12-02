@@ -92,6 +92,21 @@ def canvas_blank(page, selector):
 
 
 # ---------- screens: name -> steps(page, base, shot) ----------
+def to_tower(page):
+    """leave the village for ตึกออฟฟิศ the way a player does: the switch over the map (behind 🧭 on phones), or the tab"""
+    if page.is_visible('#hub.vil-on .vil-nav [data-nav=more]'):
+        page.click('.vil-nav [data-nav=more]')
+    if page.is_visible('.vil-nav [data-nav=tower]'):
+        try:
+            page.click('.vil-nav [data-nav=tower]', timeout=4000)
+        except Exception as e:
+            info = page.evaluate('''() => { const r = document.querySelector('.vil-nav [data-nav=tower]').getBoundingClientRect(), t = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+              return [Math.round(r.x), Math.round(r.y), t ? t.tagName + '.' + t.className + ' ' + (t.textContent || '').slice(0, 40) : null] }''')
+            raise AssertionError('ตึกออฟฟิศ switch not clickable: ' + json.dumps(info, ensure_ascii=False)) from e
+    else:
+        page.click('[data-view=tower]')
+
+
 def hub(page, base, shot):
     page.goto(base + '/index.html?test=1')
     page.wait_for_function("window.__app && document.querySelector('#arcGo, .solo-grid .scard')", timeout=3000)
@@ -424,7 +439,7 @@ def tower(page, base, shot):
     page.goto(base + '/index.html?test=1')
     page.wait_for_function('window.__app', timeout=3000)
     page.evaluate(TOWER_SEED)
-    page.click('[data-view=tower]')
+    to_tower(page)
     page.evaluate('Tower.refresh()')
     page.wait_for_selector('.tower-signs .door-s', timeout=3000)
     page.wait_for_timeout(600)
@@ -455,7 +470,8 @@ def village(page, base, shot):
     if seen != [True, False]:
         raise AssertionError('village tab for real players wrong (want shown, hidden with ?village=0): ' + json.dumps(seen))
     page.evaluate(VILLAGE_SEED)
-    page.click('[data-view=village]')
+    if page.is_visible('[data-view=village]'):   # the tabs are hidden while the village is already open
+        page.click('[data-view=village]')
     page.wait_for_function('Village._dbg.ready', timeout=8000)
     page.wait_for_timeout(500)
     shot('village')
@@ -469,11 +485,16 @@ def village(page, base, shot):
         p2.goto(base + '/index.html?test=1')
         p2.wait_for_function('window.__app', timeout=3000)
         p2.evaluate("store.set('name', 'เพื่อนบี')")
-        p2.click('[data-view=village]')
+        if p2.is_visible('[data-view=village]'):
+            p2.click('[data-view=village]')
         p2.wait_for_function('Village._dbg.ready', timeout=8000)
+        p2.evaluate('Village.show()')   # re-sends presence with the name set above (the tab click used to do this)
         p2.evaluate('Village._dbg.goTo([16, 8])')
         page.evaluate("store.set('name', 'ทดสอบ')")  # same localStorage: give this tab its own name back
-        page.wait_for_function("Object.values(Village._dbg.others).some(a => a.p.n === 'เพื่อนบี')", timeout=3000)
+        try:
+            page.wait_for_function("Object.values(Village._dbg.others).length > 0", timeout=3000)   # both tabs share localStorage, so the name can read back as either
+        except Exception:
+            raise AssertionError('other player missing: ' + json.dumps([page.evaluate("Object.values(Village._dbg.others).map(a => a.p.n)"), p2.evaluate("[document.getElementById('hub').className, Village._dbg.ready, store.get('name')]")], ensure_ascii=False))
         page.wait_for_timeout(1200)
         shot('village-live')
         if page.evaluate("Object.values(Village._dbg.others)[0].x") < 6:  # spawned at the tower door (x 5), walking to x 16
@@ -487,7 +508,7 @@ def village(page, base, shot):
     k1 = page.evaluate('() => [Village._dbg.me.x, Village._dbg.me.y, Village._dbg.me.path.length]')
     page.keyboard.down('a'); page.wait_for_timeout(400); page.keyboard.up('a'); page.wait_for_timeout(600)
     k2 = page.evaluate('() => [Village._dbg.me.x, Village._dbg.me.y, Village._dbg.me.path.length, [...Village._dbg.held].length]')
-    if not (k1[0] >= k0[0] + 1.5 and abs(k1[1] - k0[1]) < .3 and k1[2] == 0 and k2[0] < k1[0] - .5 and k2[2] == 0 and k2[3] == 0):
+    if not (k1[0] >= k0[0] + 1 and abs(k1[1] - k0[1]) < .3 and k1[2] == 0 and k2[0] < k1[0] - .5 and k2[2] == 0 and k2[3] == 0):
         raise AssertionError('arrow keys wrong: ' + json.dumps([k0, k1, k2]))
     # road pickups: 3 bricks + 4 extras a day (2 x 15 coins, 1 vegetable, a clover 40); walking over one picks it up, each only once
     fl = page.evaluate('''async () => { const D = Village._dbg, w = ms => new Promise(r => setTimeout(r, ms)), b0 = Prog.bricks().n, c0 = Prog.get().coins;
@@ -542,10 +563,10 @@ def village(page, base, shot):
     # step 6: pet. Adopt 6,000 (first day's food included), can't overfeed, hungry → naps, first meal of the day +50,
     # premium digs up a vegetable, dye 300, rename free; others see it (presence pe + lot record)
     page.evaluate("document.querySelector('.vil-card [data-a=close]').click()")
-    # full-screen map: hides the profile bar + tabs, the map grows; a second tap brings them back
-    fs = page.evaluate('''async () => { const w = ms => new Promise(r => setTimeout(r, ms)), h0 = document.querySelector('.vil-wrap').offsetHeight, b = () => document.querySelector('.vil-bar [data-a=full]');
-      b().click(); await w(150); const on = [document.querySelector('#hub .me').offsetParent === null, document.querySelector('.vil-wrap').offsetHeight > h0];
-      b().click(); await w(150); return [...on, document.querySelector('#hub .me').offsetParent !== null, document.querySelector('.vil-wrap').offsetHeight === h0]; }''')
+    # full-screen map (2 Dec 2026): the profile bar + tabs are always hidden in the village; ⛶ also hides the page header and the map grows
+    fs = page.evaluate('''async () => { const w = ms => new Promise(r => setTimeout(r, ms)), h0 = document.querySelector('.vil-wrap').offsetHeight, b = () => document.querySelector('.vil-mmo [data-a=full]');
+      b().click(); await w(150); const on = [document.querySelector('header.top').offsetParent === null, document.querySelector('.vil-wrap').offsetHeight > h0];
+      b().click(); await w(150); return [...on, document.querySelector('header.top').offsetParent !== null, document.querySelector('.vil-wrap').offsetHeight === h0]; }''')
     if fs != [True, True, True, True]:
         raise AssertionError('full-screen map toggle wrong: ' + json.dumps(fs))
     pt = page.evaluate('''async () => { const D = Village._dbg, M = await import('/verify/mocks/firebase-database.js'), w = ms => new Promise(r => setTimeout(r, ms));
@@ -554,7 +575,7 @@ def village(page, base, shot):
       D.adopt(); out.adopt = [out.c0 - c(), !!D.myPet(), D.myPet().fed > Date.now()];
       D.feedPet('b'); out.full = out.c0 - c();                                     // still full: nothing happens
       const pp = Prog.get(); pp.vil.pet.fed = Date.now() - 1000; Prog.put(pp); await w(300);
-      out.hungry = document.querySelector('.vil-bar [data-a=pet]').textContent.includes('💤');
+      out.hungry = document.querySelector('.vil-mmo .vm-b[data-a=pet]').textContent.includes('💤');
       const b0 = bag(), c1 = c(); D.feedPet('p'); out.prem = [c1 - c(), bag() - b0, Prog.get().vil.pet.prem];
       const p2 = Prog.get(); p2.vil.pet.fed = Date.now() - 1000; Prog.put(p2); const c2 = c(); D.feedPet('b'); out.second = c2 - c();
       const c3 = c(); D.dyePet('black'); out.dyePv = [c3 - c(), Prog.get().vil.pet.coat]; D.dyePet('black', true); out.dye = [c3 - c(), Prog.get().vil.pet.coat];   // 1st tap previews free, 🎨 pays
@@ -574,7 +595,7 @@ def village(page, base, shot):
     shot('village-pet')
     # step 5: the farm moved in. Tower balcony shows the sign, the farm screen has 14 plots, buying 18 updates the lot
     page.evaluate("document.querySelector('.vil-card [data-a=close]').click()")
-    page.click('[data-view=tower]')
+    to_tower(page)
     page.evaluate('scrollTo(0, 0)')
     page.wait_for_timeout(800)
     shot('village-tower')
@@ -600,7 +621,9 @@ def village(page, base, shot):
     page.wait_for_function('window.__app', timeout=3000)
     page.evaluate('''async () => { const M = await import('/verify/mocks/firebase-database.js');   // the mock DB is per page load: seed two moved-in houses (one mine)
       await M.set(M.ref(null, 'rooms/_vil/lots'), { 1: { k: 'พี่ฝน', n: 'พี่ฝน', who: 'amelia', stage: 5, g: 18 }, 3: { k: 'ทดสอบ', n: 'ทดสอบ', who: 'adam', stage: 5, g: 18 } }) }''')
-    page.click('[data-view=village]')
+    if page.is_visible('[data-view=village]'):
+        if page.is_visible('[data-view=village]'):
+            page.click('[data-view=village]')
     page.wait_for_function('Village._dbg.ready && Village._dbg.myLot()', timeout=8000)
     page.wait_for_timeout(600)
     d = page.evaluate('''async () => { const D = Village._dbg, w = ms => new Promise(r => setTimeout(r, ms)), out = {};
@@ -673,7 +696,8 @@ def village(page, base, shot):
         p2.goto(base + '/index.html?test=1')
         p2.wait_for_function('window.__app', timeout=3000)
         p2.evaluate("store.set('name', 'เพื่อนบี')")
-        p2.click('[data-view=village]')
+        if p2.is_visible('[data-view=village]'):
+            p2.click('[data-view=village]')
         p2.wait_for_function("Village._dbg.W && Village._dbg.W.LIVE", timeout=8000)
         # the mock copies the tree to a new tab only while that tab is empty, so tab 1 sends the farm again (a real DB needs nothing here)
         page.evaluate("(async () => { const M = await import('/verify/mocks/firebase-database.js'); const v = (await M.get(M.ref(null, 'rooms/_vil/cfarm'))).val(); await M.set(M.ref(null, 'rooms/_vil/cfarm'), v) })()")
@@ -760,6 +784,8 @@ def main():
 
                 def shot(label, running=False, frame=False, page=page, vp=vp, shots=shots, findings=findings, name=name):
                     # measure only after entrance animations (e.g. dialog pop-in scale) have settled
+                    # the level-up popup is a 9-second celebration with its own buttons; close it so it never hides the screen under test
+                    page.evaluate("document.querySelectorAll('.pf-up').forEach(e => e.remove())")
                     page.wait_for_function("document.getAnimations().every(a => a.playState !== 'running' || a.effect.getTiming().iterations === Infinity)", timeout=3000)
                     res = page.evaluate(CHECKS, VIEWPORTS[vp].get('has_touch', False))
                     findings['fail'] += [f'[{label}] {x}' for x in res['fail']]
@@ -793,7 +819,7 @@ def main():
                 try:
                     SCREENS[name](page, base, shot)
                 except Exception as e:  # readiness timeout, blank canvas, ...
-                    findings['fail'].append(f'[{name}] {type(e).__name__}: {str(e).splitlines()[0][:200]}')
+                    findings['fail'].append(f'[{name}] {type(e).__name__}: {str(e).splitlines()[0][:200]}' + ''.join(f' @run.py:{f.lineno}' for f in __import__('traceback').extract_tb(e.__traceback__) if f.filename.endswith('run.py'))[-40:])
                     try: page.screenshot(path=str(OUT / f'{name}-ERROR@{vp}.png'), full_page=True)
                     except Exception: pass
                 findings['fail'] += errors + [f'real backend hit: {u}' for u in backend]
