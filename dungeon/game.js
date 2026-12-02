@@ -816,8 +816,14 @@ const Dungeon = {
       draw();
       if (TEST && S.mode === 'play') { const ms = performance.now() - t0; perf.n++; perf.ms += ms; perf.max = Math.max(perf.max, ms); }
     });
-    // the intro screen shows today's first floor behind the card
-    (function ready() { if (!tile(0)) return setTimeout(ready, 40); build(1); S.mode = 'intro'; fog.revealAll(); })();
+    // the intro screen shows today's first floor behind the card. A run started before the tile sheet loaded (slow
+    // phone / network, 2 Dec 2026) is left alone: resetting it to 'intro' froze the dungeon with no card to press.
+    // Its floor was painted without art, so repaint it (same seed = same floor) and the HUD icons now the sheet is here.
+    (function ready() {
+      if (!tile(0)) return setTimeout(ready, 40);
+      if (S.mode === 'intro') { build(1); fog.revealAll(); return; }
+      mapC = DE.paintMap(g, F.theme, tile, DE.rng(SEED + '/paint/' + S.depth)); setHud();
+    })();
     layout(); setHud(); draw();
     const best = daily('best', 0);
     // start floor: ?floor= for tests, else the checkpoint picked on the intro card (B1, or the floor after a boss beaten today)
