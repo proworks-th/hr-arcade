@@ -137,6 +137,100 @@ function drawTrophy(g, x, y) { const f = (a, b, w, h, c) => { g.fillStyle = c; g
   for (let i = 0; i < 3; i++) f(4, 3 + i * 2, 8, 1, '#c9a27a'); }
 /* ============ ground, painted in chunks the first time they come on screen ============ */""")
 
+# ---------------- 🌲 ป่าริมหมู่บ้าน (skills phase 2, 2 Dec 2026): a separate outdoor scene behind the west gate ----------------
+# Owner: separate map behind a gate, opened by a village project (village.js decides when the gate is open).
+# The scene sits right of the rooms strip, so the grid grows by 52 columns; the village's own coordinates do not change.
+rep("RX0 = 76, C = RX0 + 8 * 16, R = VR + VM,", "RX0 = 76, C = RX0 + 8 * 16 + 52, R = VR + VM,")
+rep("const sceneOf = c => ROOMS.find(r => c[0] >= r.x0 && c[0] < r.x0 + r.w && c[1] >= r.y0 && c[1] <= r.y0 + r.h) || null;",
+    "const sceneOf = c => ROOMS.find(r => c[0] >= r.x0 && c[0] < r.x0 + r.w && c[1] >= r.y0 && c[1] <= r.y0 + r.h)\n"
+    "  || (FOREST && c[0] >= FOREST.x0 && c[0] < FOREST.x0 + FOREST.w && c[1] >= FOREST.y0 && c[1] <= FOREST.y0 + FOREST.h ? FOREST : null);")
+FOREST_JS = r"""/* ============ 🌲 ป่าริมหมู่บ้าน: river + pier, pond, paths, a closed mine, a camp clearing (skills phase 2, 2 Dec 2026) ============ */
+// Local tiles lx 0..FW-1, ly 0..FH-1; the ring one tile outside is painted grass and blocked. The bottom middle (door) leads
+// back to the village gate. Lists for village.js: FSPOTS fishing spots, FTREES shakeable trees, FCELLS forage cells.
+const FX0 = RX0 + 8 * 16 + 2, FY0 = 3, FW = 46, FH = 36;
+const FOREST = { kind: 'forest', title: '🌲 ป่าริมหมู่บ้าน', x0: FX0, y0: FY0, w: FW, h: FH, out: [0, 9], door: [FX0 + 23, FY0 + FH], entry: [FX0 + 23, FY0 + FH - 1] };
+const inF = (x, y) => x >= FX0 - 1 && x <= FX0 + FW && y >= FY0 - 1 && y <= FY0 + FH + 1, atF = (x, y) => inF(x, y) ? gAt(x, y) : 1;
+const FSPOTS = [], FTREES = [], FCELLS = [];
+{ const sg = (lx, ly, v, b) => { setG(FX0 + lx, FY0 + ly, v); setBlk(FX0 + lx, FY0 + ly, b); }, lg = (lx, ly) => gAt(FX0 + lx, FY0 + ly), lb = (lx, ly) => blk(FX0 + lx, FY0 + ly);
+  rect(-1, -1, FW, FH + 1, (x, y) => sg(x, y, 1, x < 0 || x >= FW || y < 1 || y >= FH ? 1 : 0));
+  rect(-1, 3, FW, 6, (x, y) => sg(x, y, 6, 1));                                              // the river, bank to bank
+  for (const [a, b] of [[9, 13], [31, 34]]) rect(a, 7, b, 7, (x, y) => sg(x, y, 6, 1));          // two bends
+  ['..WWW..', '.WWWWW.', 'WWWWWWW', 'WWWWWWW', '.WWWWW.', '..WWW..'].forEach((r, j) => [...r].forEach((c, i) => { if (c === 'W') sg(4 + i, 17 + j, 6, 1); }));   // the pond
+  rect(23, 7, 23, FH, (x, y) => sg(x, y, 0, 0));          // main path from the gate to the river
+  rect(23, 5, 23, 6, (x, y) => sg(x, y, 7, 0));           // the pier
+  rect(15, 8, 30, 8, (x, y) => sg(x, y, 0, 0)); rect(6, 8, 14, 8, (x, y) => sg(x, y, 0, 0)); rect(35, 8, 40, 8, (x, y) => sg(x, y, 0, 0));   // bank walk
+  rect(12, 19, 22, 19, (x, y) => sg(x, y, 0, 0));          // west to the pond
+  rect(24, 14, 40, 14, (x, y) => sg(x, y, 0, 0)); rect(40, 13, 40, 13, (x, y) => sg(x, y, 0, 0));   // east to the mine
+  rect(26, 24, 31, 28, (x, y) => sg(x, y, 0, 0)); rect(24, 26, 25, 26, (x, y) => sg(x, y, 0, 0));   // camp clearing (Cooking, later)
+  rect(36, 9, 44, 12, (x, y) => sg(x, y, 3, 1));           // mine cliff (closed until its project)
+  // fishing spots: stand here, face the water. pier = the deep pool (better rod for its rare fish)
+  FSPOTS.push({ id: 'pier', kind: 'deep', x: FX0 + 23, y: FY0 + 5, face: 'up' }, { id: 'rw', kind: 'river', x: FX0 + 11, y: FY0 + 8, face: 'up' },
+    { id: 're', kind: 'river', x: FX0 + 33, y: FY0 + 8, face: 'up' }, { id: 'pe', kind: 'pond', x: FX0 + 11, y: FY0 + 19, face: 'left' },
+    { id: 'pn', kind: 'pond', x: FX0 + 7, y: FY0 + 23, face: 'up' });
+  for (const s of FSPOTS) { setG(s.x, s.y, gAt(s.x, s.y) === 7 ? 7 : 0); setBlk(s.x, s.y, 0); }
+  // mine face, camp fire, pier posts, lily pads
+  const MX = (FX0 + 36) * T, MY0 = (FY0 + 9) * T;
+  add((FY0 + 12) * T + 15, g => { const f = (a, b, w, h, c) => { g.fillStyle = c; g.fillRect(MX + a, MY0 + b, w, h); };
+    f(0, -10, 9 * T, 4 * T + 10, O); f(2, -8, 9 * T - 4, 4 * T + 6, '#8d8a86'); for (let i = 0; i < 14; i++) f(4 + (i * 37) % (9 * T - 16), -4 + (i * 23) % (4 * T - 6), 10, 5, i % 2 ? '#a5a29d' : '#77746f');
+    f(4 * T - 6, 2 * T - 4, 2 * T + 12, 2 * T + 4, O); f(4 * T - 4, 2 * T - 2, 2 * T + 8, 2 * T + 2, '#2a2230');
+    f(4 * T - 6, 2 * T - 8, 2 * T + 12, 5, '#7a4a2c'); f(4 * T - 6, 2 * T - 4, 4, 2 * T + 4, '#7a4a2c'); f(6 * T + 2, 2 * T - 4, 4, 2 * T + 4, '#7a4a2c');
+    f(4 * T + 4, 3 * T + 2, 2 * T - 8, 3, '#8a5a36'); f(4 * T + 6, 3 * T - 6, 2 * T - 12, 3, '#8a5a36'); });   // boards across: closed
+  setBlk(FX0 + 28, FY0 + 26, 1);
+  add((FY0 + 26) * T + 14, (g, t) => { const x = (FX0 + 28) * T, y = (FY0 + 26) * T; g.fillStyle = '#77746f'; for (let i = 0; i < 7; i++) { const a = i / 7 * 6.28; g.fillRect(x + 6 + Math.cos(a) * 6, y + 9 + Math.sin(a) * 4, 4, 3); }
+    g.fillStyle = '#7a4a2c'; g.fillRect(x + 2, y + 8, 12, 3); g.fillRect(x + 5, y + 5, 3, 9); });
+  rect(29, 28, 30, 28, (x, y) => { setBlk(FX0 + x, FY0 + y, 1); add((FY0 + y) * T + 12, g => { g.fillStyle = O; g.fillRect((FX0 + x) * T, (FY0 + y) * T + 6, 16, 8); g.fillStyle = '#9d6a3f'; g.fillRect((FX0 + x) * T + 1, (FY0 + y) * T + 7, 14, 6); }); });   // log seats
+  // trees: a line round the edge, a few north of the river, then a scatter that keeps paths, banks and spots clear
+  const near = (lx, ly, d, f) => { for (let dy = -d; dy <= d; dy++) for (let dx = -d; dx <= d; dx++) if (f(lx + dx, ly + dy)) return true; return false; };
+  const soft = (lx, ly) => lg(lx, ly) === 1 && !lb(lx, ly);
+  for (let ly = 9; ly < FH; ly += 2) for (const lx of [0, FW - 1]) if (soft(lx, ly)) tree(FX0 + lx, FY0 + ly, hashXY(lx, ly) < .7 ? 'big' : 'mid');
+  for (let lx = 1; lx < FW - 1; lx += 2) if (Math.abs(lx - 23) > 2 && soft(lx, FH - 1)) tree(FX0 + lx, FY0 + FH - 1, hashXY(lx, 99) < .6 ? 'big' : 'mid');
+  for (let lx = 1; lx < FW; lx += 3) if (soft(lx, 2)) tree(FX0 + lx, FY0 + 2, hashXY(lx, 2) < .5 ? 'big' : 'mid');
+  const spotNear = (lx, ly) => FSPOTS.some(s => Math.abs(s.x - FX0 - lx) <= 1 && Math.abs(s.y - FY0 - ly) <= 1);
+  for (let ly = 10; ly < FH - 2; ly++) for (let lx = 2; lx < FW - 2; lx++) {
+    if (!soft(lx, ly) || !soft(lx, ly + 1) || hashXY(lx + 300, ly) > .16 || spotNear(lx, ly)) continue;
+    if (near(lx, ly, 1, (x, y) => lg(x, y) !== 1) || near(lx, ly, 1, (x, y) => lb(x, y) && lg(x, y) === 1)) continue;   // off paths and water, not touching another tree
+    const h = hashXY(lx, ly + 500); tree(FX0 + lx, FY0 + ly, h < .55 ? 'big' : h < .85 ? 'mid' : 'sap');
+    if (h < .85 && near(lx, ly, 2, (x, y) => lg(x, y) === 0)) FTREES.push({ x: FX0 + lx, y: FY0 + ly, k: h < .55 ? 'big' : 'mid' }); }
+  // what you can reach from the gate (flood fill; walkable() is not defined yet while the world builds)
+  const seen = new Set([FOREST.entry.join()]), q = [FOREST.entry];
+  while (q.length) { const [x, y] = q.pop(); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, ny = y + dy, k = nx + ',' + ny;
+    if (!seen.has(k) && nx >= FX0 && ny >= FY0 && nx < FX0 + FW && ny < FY0 + FH && !blk(nx, ny)) { seen.add(k); q.push([nx, ny]); } } }
+  FTREES.splice(0, FTREES.length, ...FTREES.filter(t => seen.has(t.x + ',' + (t.y + 1))).sort((a, b) => hashXY(a.x, a.y) - hashXY(b.x, b.y)).slice(0, 12));
+  for (const k of seen) { const [x, y] = k.split(',').map(Number), lx = x - FX0, ly = y - FY0;
+    if (lg(lx, ly) === 1 && ly > 9 && ly < FH - 3 && !near(lx, ly, 1, (a, b) => lg(a, b) === 6) && !spotNear(lx, ly) && !FTREES.some(t => t.x === x && t.y + 1 === y)) FCELLS.push([x, y]); } }
+// the gate at the west end of the main road (border tiles x -2, y 8–11): two posts, a beam with leaves
+add(11 * T + 14, g => { const X = -2 * T, f = (a, b, w, h, c) => { g.fillStyle = c; g.fillRect(X + a, b, w, h); };
+  for (const py of [8, 11]) { f(4, py * T - 16, 8, 30, O); f(5, py * T - 15, 6, 28, '#8a5a36'); f(5, py * T - 15, 2, 28, '#a8703f'); }
+  f(2, 8 * T - 22, 12, 4 * T + 2, O); f(3, 8 * T - 21, 10, 4 * T, '#a8703f'); f(3, 8 * T - 21, 10, 2, '#c99a62');
+  for (let i = 0; i < 9; i++) { f(1 + (i % 3) * 4, 8 * T - 20 + i * 7, 5, 4, i % 2 ? '#4f8f3a' : '#5fae4a'); } }, { shadow: [-2 * T + 8, 11 * T + 13, 6] });
+/* ============ ground, painted in chunks the first time they come on screen ============ */"""
+rep("/* ============ ground, painted in chunks the first time they come on screen ============ */", FOREST_JS)
+# painter: the forest's tiles get their own seed and real edges (outside the village, gr() used to call everything grass)
+rep("gr = (x, y) => x < -VM || y < -VM || x >= VC + VM || y >= VR + VM || at(x, y) === 1 || at(x, y) === 6;",
+    "gr = (x, y) => (at === tileV && (x < -VM || y < -VM || x >= VC + VM || y >= VR + VM)) || at(x, y) === 1 || at(x, y) === 6;")
+rep("rnd() < (y > 11 && y < 33 && x > 48 ? .3 : .12)", "rnd() < (y > 11 && y < 33 && x > 48 && x < VC ? .3 : .12)")
+rep("  RS = keep; groundOver(g, X0 * T,",
+    "  for (let y = Math.max(Y0, FY0 - 1); y < Math.min(Y0 + CHUNK, FY0 + FH + 2); y++) for (let x = Math.max(X0, FX0 - 1); x < Math.min(X0 + CHUNK, FX0 + FW + 1); x++) { RS = 1 + Math.floor(hashXY(x, y) * 2147483645); groundTile(g, x, y, atF, blk); }\n"
+    "  RS = keep; groundOver(g, X0 * T,")
+rep("    g.drawImage(wt(id), x * T, y * T); }\n",
+    "    g.drawImage(wt(id), x * T, y * T); }\n"
+    "  { const wf = (x, y) => !inF(x, y) || gAt(x, y) === 6;   // the forest's river and pond (the river runs on past both edges)\n"
+    "    for (let y = Math.max(FY0 - 1, Math.floor(by0 / T)); y < Math.min(FY0 + FH + 2, Math.ceil(by1 / T)); y++) for (let x = Math.max(FX0 - 1, Math.floor(bx0 / T)); x < Math.min(FX0 + FW + 1, Math.ceil(bx1 / T)); x++) {\n"
+    "      if (gAt(x, y) !== 6) continue; const n = !wf(x, y - 1), s = !wf(x, y + 1), w = !wf(x - 1, y), e = !wf(x + 1, y);\n"
+    "      const id = n ? (w ? 18 : e ? 20 : 19) : s ? (w ? 54 : e ? 56 : 55) : w ? 36 : e ? 38\n"
+    "        : !wf(x + 1, y - 1) ? 72 : !wf(x - 1, y - 1) ? 74 : !wf(x + 1, y + 1) ? 92 : !wf(x - 1, y + 1) ? 93 : 37;\n"
+    "      g.drawImage(wt(id), x * T, y * T); }\n"
+    "    for (let y = FY0 + 5; y <= FY0 + 6; y++) { const X = (FX0 + 23) * T, Y = y * T; if (X >= bx1 || X + T <= bx0 || Y >= by1 || Y + T <= by0) continue;   // pier boards\n"
+    "      g.fillStyle = '#a8703f'; g.fillRect(X, Y, T, T); g.fillStyle = '#7a4a2c'; for (let k = 0; k < 4; k++) g.fillRect(X, Y + k * 4 + 3, T, 1); g.fillStyle = O; g.fillRect(X, Y, 2, T); g.fillRect(X + 14, Y, 2, T); }\n"
+    "    for (const [x, y] of [[6.4, 19.2], [8.6, 20.6], [9.2, 18.4]]) { const X = (FX0 + x) * T, Y = (FY0 + y) * T; if (X < bx0 - 8 || X > bx1 + 8 || Y < by0 - 8 || Y > by1 + 8) continue;\n"
+    "      g.fillStyle = '#2f7d3a'; g.beginPath(); g.ellipse(X, Y, 5, 3, 0, .5, 6.1); g.lineTo(X, Y); g.fill(); g.fillStyle = '#5fbf5a'; g.beginPath(); g.ellipse(X, Y - 1, 4, 2, 0, .5, 6.1); g.lineTo(X, Y - 1); g.fill(); } }\n")
+# the forest is outdoors: keep the village zoom, daylight, rides; the exit button says where it goes
+rep("SC = s ? Math.max(2,", "SC = s && s.kind === 'forest' ? (outSC || SC) : s ? Math.max(2,")
+rep("exitB.style.display = s ? 'block' : 'none';", "exitB.style.display = s ? 'block' : 'none'; exitB.textContent = s && s.kind === 'forest' ? '🏘️ กลับหมู่บ้าน' : '🚪 ออกไปข้างนอก';")
+rep("function tint(h, inside) { const night", "function tint(h, inside) { inside = inside && !(scene && scene.kind === 'forest'); const night")
+rep("const riding = P => P === me && F.ride !== 'walk' && !sceneOf(cellOf(me)) ? F.ride : '';",
+    "const riding = P => P === me && F.ride !== 'walk' && (s => !s || s.kind === 'forest')(sceneOf(cellOf(me))) ? F.ride : '';")
+
 # ---------------- world build → a function that can run again when lots change ----------------
 A = "/* ============ world grid"; B = "/* ============ people ============ */"
 i0 = s.index(A); i1 = s.index(B); region = s[i0:i1]
@@ -643,7 +737,7 @@ API = r"""// rebuild the static world when the live lots change (stage, colours,
 function relots() { const keep = {}; for (const p of PLOTS) if (!p.home) keep[p.x + ',' + p.y] = { o: p.o, by: p.by, bn: p.bn, c: p.c, t: p.t, w: p.w, fw: p.fw, rt: p.rt };
   const was = scene; buildWorld(); PLOT_AT = null;
   for (const p of PLOTS) Object.assign(p, keep[p.x + ',' + p.y] || {});
-  if (was) { const s2 = ROOMS.find(r => r.slot === was.slot) || null; scene = s2;
+  if (was) { const s2 = was.kind === 'forest' ? FOREST : ROOMS.find(r => r.slot === was.slot) || null; scene = s2;
     if (!s2) { place(me, was.out); scene = null; enterScene(null); } else if (!walkable(...cellOf(me))) place(me, s2.entry); }
   else if (!walkable(...cellOf(me))) { const c = near(...cellOf(me)); if (c) place(me, c); } }
 // 🕹️ arcade: walk up to a machine (from anywhere in the village), face it, then the live game starts that mini game
@@ -672,7 +766,11 @@ return { me, held, C, R,
   hasRoom: id => !!(LOTS.find(l => l.id === id) || {}).room,
   lotTop: id => { const L = LOTS.find(l => l.id === id); return !L ? 0 : hasHouse(L) && !(L.stage === 2 && L.building) ? (L.y + 3) * T - (isBig(L) ? 130 : 98) : (L.y + 1) * T - 4; },
   fx: { burst: (x, y, n, o) => fxBurst(x, y, n, o), add: o => fxAdd(o), ring: (x, y, c) => fxRing(x, y, c) }, get SC() { return SC; }, NPCS, F, BAG, PLOTS: () => PLOTS, rideCard, friendsCard, hud,
-  get LIVE() { return LIVE && LIVEO; }, doAct, giveOrder, tagRects: () => TAGR };"""
+  get LIVE() { return LIVE && LIVEO; }, doAct, giveOrder, tagRects: () => TAGR,
+  // 🌲 the forest scene (skills phase 2): village.js opens the gate, places forage, runs fishing and tree shaking
+  forest: { get room() { return FOREST; }, get spots() { return FSPOTS; }, get trees() { return FTREES; }, get cells() { return FCELLS; }, gate: [-2, 9],
+    here: () => !!scene && scene.kind === 'forest', enter() { closeCard(); warp(FOREST.entry); me.dir = 'up'; }, leave() { if (scene && scene.kind === 'forest') { closeCard(); warp(FOREST.out); me.dir = 'right'; } },
+    walk(c, cb) { closeCard(); me.after = null; travel(me, c, cb || null); }, face(d) { me.dir = d; }, say: (t, ms) => say(me, t, ms || 1200, true) } };"""
 s = s.replace("@@API@@", API)
 
 out = "// GENERATED by _test/gen_village_world.py from _test/village-cozy-big.html — the live village engine (map, rooms, NPCs, rides, community farm).\n" \
