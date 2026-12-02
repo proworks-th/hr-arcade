@@ -469,7 +469,7 @@ const Village = (() => {
   function renderMMO() {
     if (!mmoEl || typeof Skills === 'undefined') return; const Sk = Skills, p = Prog.get(), id = Sk.last() || 'farm', d = Sk.DEF[id], x = Sk.next(id), pt = myPet(), g = Sk.unseen().length;
     const nm = (typeof myName === 'function' && myName()) || 'คุณ', tt = Sk.title() || Prog.title(p.lv || 1), need = typeof needXP === 'function' ? needXP(p.lv || 1) : 0, pf = need ? Math.min(1, (p.xp || 0) / need) : 0;
-    const inf = W && W.info ? W.info() : {}, full = document.getElementById('hub')?.classList.contains('vil-full'), mL = myLot(), open = goalsOpen(), gr = goalRows();
+    const inf = W && W.info ? W.info() : {}, full = !!(document.fullscreenElement || document.webkitFullscreenElement), fsOK = !!(document.fullscreenEnabled || document.webkitFullscreenEnabled), mL = myLot(), open = goalsOpen(), gr = goalRows();
     const left = gr.filter(h => !h.includes(' ok"')).length;
     const sig = [pt && petFed(pt), nm, tt, p.lv, Math.round(pf * 1000), id, x.lv, Math.round(x.frac * 1000), g, p.coins | 0, inf.kind, inf.where, inf.tm, full, !!mL, open, pt && pt.coat, gr.join('')].join('|'); if (sig === mmoSig) return; mmoSig = sig;
     mmoEl.innerHTML = `<div class="vm-col"><button class="vm-card" type="button" data-mmo="sk" aria-label="เปิดโปรไฟล์ · ความชำนาญ"><span class="vm-n"><b>${escH(nm)}</b><i>${escH(tt)}</i></span>
@@ -482,19 +482,21 @@ const Village = (() => {
       <button class="vm-b" type="button" data-a="bag" title="กระเป๋า (B)" aria-label="กระเป๋า">🎒</button>
       <button class="vm-b" type="button" data-a="pet" title="สัตว์เลี้ยง" aria-label="สัตว์เลี้ยง${pt && !petFed(pt) ? ' · หิวแล้ว' : ''}">${pt ? catIcon(pt.coat, pt.type) + (petFed(pt) ? '' : '<i class="vm-z">💤</i>') : '🐾'}</button>
       ${mL ? '<button class="vm-b" type="button" data-a="home" title="บ้านฉัน" aria-label="บ้านฉัน">📍</button>' : ''}
-      <button class="vm-b" type="button" data-a="full" aria-pressed="${!!full}" title="${full ? 'ย่อแผนที่' : 'เต็มจอ'}" aria-label="${full ? 'ย่อแผนที่' : 'ขยายแผนที่เต็มจอ'}">${full ? '🗗' : '⛶'}</button></div>`;
+      ${fsOK ? `<button class="vm-b" type="button" data-a="full" aria-pressed="${full}" title="${full ? 'ออกจากเต็มจอ' : 'เต็มจอ'}" aria-label="${full ? 'ออกจากโหมดเต็มจอ' : 'เต็มจอ ซ่อนแถบเบราว์เซอร์'}">${full ? '🗗' : '⛶'}</button>` : ''}</div>`;
   }
   // the hub's profile bar is hidden while the village is open (the status card has the same facts); its shortcut buttons
   // are mirrored here, top-right on PC, behind one button on phones. Clicks go to the real buttons, so nothing else changes.
   function renderNav() {
-    if (!navEl) return; const hub = document.getElementById('hub'), src = [...document.querySelectorAll('#hub .me-nav > button')].filter(b => !b.hidden);
+    if (!navEl) return; const hub = document.getElementById('hub'), src = [...document.querySelectorAll('#hub .me-nav > button')].filter(b => !b.hidden),
+      hd = ['rankBtn', 'newsBtn', 'helpBtn', 'muteBtn', 'setBtn', 'bossBtn'].map(id => document.getElementById(id)).filter(b => b && !b.hidden);   // the page header is hidden in the village
     hub?.classList.toggle('vil-named', !!((typeof myName === 'function' && myName()) || document.getElementById('nameIn')?.value));
     const tw = document.querySelector('#hub .room-h [data-view=tower]'), dot = src.some(b => /\b(dot|free)\b/.test(b.className) || b.querySelector('i:not([hidden])'));
     navEl.classList.toggle('open', navOpen);
-    navEl.innerHTML = `<button class="vn-more${dot ? ' vn-dot' : ''}" type="button" data-nav="more" aria-expanded="${navOpen}" aria-label="เมนู ห้องฉัน ฟาร์ม กาชา">🧭</button><div class="vn-row">`
+    navEl.innerHTML = `<button class="vn-more${dot ? ' vn-dot' : ''}" type="button" data-nav="more" aria-expanded="${navOpen}" aria-label="เมนู ห้องฉัน ฟาร์ม กาชา อันดับ ตั้งค่า">🧭</button><div class="vn-row">`
       + (tw && !tw.hidden ? `<button class="vn-sw" type="button" data-nav="tower" title="ไปตึกออฟฟิศ">🏢<span class="bl"> ตึกออฟฟิศ</span></button>` : '')
       + `<button type="button" data-px="avaBtn" title="แต่งตัว" aria-label="แต่งตัว">👕<span class="bl">แต่งตัว</span></button>`
-      + src.map(b => `<button type="button" class="${b.className.replace(/\b(dot|free)\b/g, 'vn-dot')}" data-px="${b.id}" title="${escH(b.getAttribute('aria-label') || '')}" aria-label="${escH(b.getAttribute('aria-label') || '')}">${b.innerHTML}</button>`).join('') + '</div>';
+      + src.map(b => `<button type="button" class="${b.className.replace(/\b(dot|free)\b/g, 'vn-dot')}" data-px="${b.id}" title="${escH(b.getAttribute('aria-label') || '')}" aria-label="${escH(b.getAttribute('aria-label') || '')}">${b.innerHTML}</button>`).join('')
+      + (hd.length ? '<i class="vn-sep" aria-hidden="true"></i>' + hd.map(b => { const t = b.getAttribute('aria-label') || ''; return `<button type="button" data-px="${b.id}" title="${escH(t)}" aria-label="${escH(t)}">${escH(b.childNodes[0].textContent.trim())}<span class="bl">${escH(b.title || t)}</span></button>`; }).join('') : '') + '</div>';
   }
   function navAct(e) {
     const b = e.target.closest('[data-nav],[data-px]'); if (!b) return;
@@ -1477,10 +1479,10 @@ const Village = (() => {
 
   /* ---------- DOM ---------- */
   function setFull(on) {
-    const hub = document.getElementById('hub'); if (!hub) return;
-    on = on === undefined ? !hub.classList.contains('vil-full') : !!on; hub.classList.toggle('vil-full', on);
-    try { localStorage.setItem('vilFull', on ? '1' : ''); } catch (e) { /* private window */ }
-    renderBar(); resize(); requestAnimationFrame(resize);
+    // the map always fills the window; ⛶ also hides the browser's own bars (Fullscreen API; iPhone Safari has none, so no button there)
+    const d = document, de = d.documentElement, fs = !!(d.fullscreenElement || d.webkitFullscreenElement);
+    on = on === undefined ? !fs : !!on;
+    try { const r = on && !fs ? (de.requestFullscreen || de.webkitRequestFullscreen).call(de) : !on && fs ? (d.exitFullscreen || d.webkitExitFullscreen).call(d) : null; if (r && r.catch) r.catch(() => {}); } catch (e) { /* not allowed here */ }
   }
   // phones: a card is a bottom sheet; drag it down from its top to close
   function sheetSwipe(c, close) {
@@ -1505,7 +1507,8 @@ const Village = (() => {
       if (e.target.id === 'vilLoyFq') { loyFq = e.target.value; const q = loyFq.trim().toLowerCase(); cardEl.querySelectorAll('[data-a=loyPick]').forEach(b => { b.hidden = !!q && !b.dataset.n.toLowerCase().includes(q); }); } });
     barEl.addEventListener('click', hudAct);
     sheetSwipe(cardEl, closeCard);
-    try { if (localStorage.getItem('vilFull')) document.getElementById('hub')?.classList.add('vil-full'); } catch (e) { /* private window */ }
+    ['fullscreenchange', 'webkitfullscreenchange'].forEach(ev => document.addEventListener(ev, () => { mmoSig = ''; renderMMO(); resize(); requestAnimationFrame(resize); }));
+    { const hd = document.querySelector('header.top'); if (hd) new MutationObserver(() => renderNav()).observe(hd, { subtree: true, childList: true, attributes: true, characterData: true }); }
     el.addEventListener('keydown', e => { if (e.key === 'Escape') closeCard(); });
     cv.addEventListener('click', tap);
     window.addEventListener('resize', resize);

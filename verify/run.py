@@ -563,12 +563,13 @@ def village(page, base, shot):
     # step 6: pet. Adopt 6,000 (first day's food included), can't overfeed, hungry → naps, first meal of the day +50,
     # premium digs up a vegetable, dye 300, rename free; others see it (presence pe + lot record)
     page.evaluate("document.querySelector('.vil-card [data-a=close]').click()")
-    # full-screen map (2 Dec 2026): the profile bar + tabs are always hidden in the village; ⛶ also hides the page header and the map grows
-    fs = page.evaluate('''async () => { const w = ms => new Promise(r => setTimeout(r, ms)), h0 = document.querySelector('.vil-wrap').offsetHeight, b = () => document.querySelector('.vil-mmo [data-a=full]');
-      b().click(); await w(150); const on = [document.querySelector('header.top').offsetParent === null, document.querySelector('.vil-wrap').offsetHeight > h0];
-      b().click(); await w(150); return [...on, document.querySelector('header.top').offsetParent !== null, document.querySelector('.vil-wrap').offsetHeight === h0]; }''')
-    if fs != [True, True, True, True]:
-        raise AssertionError('full-screen map toggle wrong: ' + json.dumps(fs))
+    # full-screen map (2 Dec 2026): with a name the map fills the window (no page header, profile bar or tabs);
+    # the header's buttons are in the map's menu; ⛶ is the browser's own full screen, shown only where the browser has it
+    fs = page.evaluate('''() => { const r = document.querySelector('.vil-wrap').getBoundingClientRect(), d = document;
+      return [d.querySelector('header.top').offsetParent === null, Math.round(r.left), Math.round(innerWidth - r.right), Math.round(innerHeight - r.bottom), Math.round(r.top),
+        !!d.querySelector('.vil-nav [data-px=setBtn]') && !!d.querySelector('.vil-nav [data-px=rankBtn]'), !!d.querySelector('.vil-mmo [data-a=full]') === !!(d.fullscreenEnabled || d.webkitFullscreenEnabled)]; }''')
+    if fs != [True, 0, 0, 0, 0, True, True]:
+        raise AssertionError('full-screen map wrong [header hidden, gap left/right/bottom/top, header buttons in menu, ⛶ matches browser]: ' + json.dumps(fs))
     pt = page.evaluate('''async () => { const D = Village._dbg, M = await import('/verify/mocks/firebase-database.js'), w = ms => new Promise(r => setTimeout(r, ms));
       const c = () => Prog.get().coins, out = { c0: c() }, bag = () => Object.values(Prog.get().farm.bag).reduce((a, n) => a + n, 0);
       D.act('pet'); out.adoptBtn = !!document.querySelector('.vil-card [data-a=adopt]:not([disabled])');
