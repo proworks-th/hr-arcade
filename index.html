@@ -839,11 +839,11 @@ html.touch #hub .vil-bar{flex-wrap:wrap;white-space:normal;overflow:visible}html
 <script src="tower.js?v=12"></script>
 <script src="village-world.js?v=45"></script>
 <script src="icons.js?v=2"></script>
-<script src="forest.js?v=10"></script>
+<script src="forest.js?v=11"></script>
 <script src="village.js?v=64"></script>
 <script src="farm.js?v=15"></script>
 <script src="cloud.js?v=12"></script>
-<script src="news.js?v=26"></script>
+<script src="news.js?v=27"></script>
 <script>
 'use strict';
 /* ---------- utils ---------- */
@@ -890,7 +890,7 @@ $('#muteBtn').onclick=()=>{muted=!muted;store.set('muted',muted);renderMute()};
 
 /* ---------- online services (online.js, Firebase): ranking, presence, feed ---------- */
 let onlineMod=null;
-const loadRank=()=>onlineMod||(onlineMod=import('./online.js?v=41'));
+const loadRank=()=>onlineMod||(onlineMod=import('./online.js?v=42'));
 const loadOnline=loadRank;
 const PIX_AVAS=['p_office','p_woffice','p_whealth','p_tech','p_cat','p_dog'];
 const myAva=()=>{const a=store.get('partyAva','p_office');return PIX_AVAS.includes(a)?a:'p_office'};

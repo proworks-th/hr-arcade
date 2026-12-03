@@ -814,6 +814,13 @@ def forest(page, base, shot):
     # forage: walk onto a find; shake the first tree
     page.evaluate("(() => { const f = Forest._test.finds()[0]; Village._dbg.W.place([f.x, f.y]); })()")
     page.wait_for_function("((Prog.get().fx || {}).fp || []).length === 1", timeout=3000)
+    # finds are shared (3 Dec 2026): mine is marked taken in the DB; a coworker takes find 1 first → it is gone for me
+    sh = page.evaluate("""(async () => { const M = await import('/verify/mocks/firebase-database.js'), r = M.ref(null, 'rooms/_vil/finds'), v = (await M.get(r)).val() || {};
+      const mine = !!(v.p && v.p[0]); v.p = v.p || {}; v.p[1] = { k: 'x', n: 'พี่ฝน' }; await M.set(r, v);
+      await new Promise(z => setTimeout(z, 300)); const f = Forest._test.finds()[1]; Village._dbg.W.place([f.x, f.y]);
+      await new Promise(z => setTimeout(z, 900)); return { mine, taken: Object.keys(Forest._test.taken()), fp: Prog.get().fx.fp.length }; })()""")
+    if not sh['mine'] or '1' not in sh['taken'] or sh['fp'] != 1:
+        bad.append(['shared finds', sh])
     # tap the tree's crown in the world (not its pill): you walk to it and shake it
     page.evaluate("(() => { const W = Village._dbg.W, t = W.forest.trees[0]; W.place([t.x, t.y + 1]); W.forest.tapTile(t.x, t.y - 1); })()")
     page.wait_for_function("((Prog.get().fx || {}).sh || []).length === 1", timeout=4000)
