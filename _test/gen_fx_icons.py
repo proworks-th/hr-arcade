@@ -321,6 +321,14 @@ ICONS = [
     ('book', grid(BOOK, {'W': '#fffaf0', 'L': '#9aa0aa', 'C': '#4f8fd0'}, 0, 1)),
     ('basket', grid(BASKET, {'H': '#9a6a32', 'T': '#c48a52', 'B': TRUNK}, 0, 1)),
 ]
+# 3 Dec 2026: where a tile we already own fits, use it instead of the hand-drawn grid (Kenney Tiny Farm / Tiny Town /
+# Tiny Battle, all CC0 — fine to copy into our own sheet). Fish, rod, nest, zz, book, home, basket stay hand-drawn.
+KENNEY = {'axe': ('tinyfarm', 87), 'wood': ('tinytown', 106), 'pick': ('tinytown', 115), 'hed': ('tinytown', 29),
+          'dok': ('tinyfarm', 83), 'tree': ('tinytown', 28), 'lock': ('kenney-battle', 193)}
+def ktile(sheet, i):
+    im = Image.open(ROOT / 'assets' / 'village' / (sheet + '.png')).convert('RGBA'); c = im.width // 16
+    return im.crop(((i % c) * 16, (i // c) * 16, (i % c) * 16 + 16, (i // c) * 16 + 16))
+ICONS = [(n, ktile(*KENNEY[n]) if n in KENNEY else im) for n, im in ICONS]
 COLS = 16
 rows = (len(ICONS) + COLS - 1) // COLS
 sheet = Image.new('RGBA', (COLS * 16, rows * 16), (0, 0, 0, 0))

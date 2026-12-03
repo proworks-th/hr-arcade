@@ -4,7 +4,7 @@
 'use strict';
 const Icon = (() => {
   const IDS = ['hed', 'toey', 'takrai', 'nor', 'dok', 'khon', 'nest', 'wood', 'nil', 'tub', 'tap', 'chon', 'duk', 'bu', 'kung', 'krai', 'suea', 'axe', 'rod', 'tree', 'zz', 'lock', 'pick', 'home', 'book', 'basket'], COLS = 16;
-  const SRC = 'assets/pixel/fx-icons.png?v=1', img = new Image(); let ok = false;
+  const SRC = 'assets/pixel/fx-icons.png?v=2', img = new Image(); let ok = false;
   img.onload = () => { ok = true; }; img.src = SRC;
   const at = id => IDS.indexOf(id);
   return {

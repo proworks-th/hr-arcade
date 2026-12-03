@@ -29,6 +29,7 @@ function pxa(rows) { const key = rows.join('|'); if (pxCache[key]) return pxCach
 const cropArt = id => pxa(CROPS[id][5]), cropName = id => CROPS[id][0];
 const cropURL = {}; const cropImg = id => cropURL[id] ??= (() => { const s = cropArt(id), c = mk(s.width * 3, s.height * 3);
   const g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(s, 0, 0, c.width, c.height); return c.toDataURL(); })();
+K.town = await img('assets/village/tinytown.png');   // Kenney Tiny Town (CC0): the forest's stone arch, wall, logs, mushrooms
 const ktc = {};
 const kt = (sh, id) => ktc[sh + id] ??= (() => { const s = K[sh], cols = s.width / 16, c = mk(16, 16); c.getContext('2d').drawImage(s, (id % cols) * 16, (id / cols | 0) * 16, 16, 16, 0, 0, 16, 16); return c; })();
 function tiles(sh, rows) { const c = mk(Math.max(...rows.map(r => r.length)) * 16, rows.length * 16), g = c.getContext('2d');
@@ -463,9 +464,9 @@ fdecor = function fdecor(g, x, y) { const lx = x - FX0, ly = y - FY0; if (gAt(x,
   const z = FZ(lx, ly), h = hashXY(x + 71, y + 13), X = x * T, Y = y * T;
   if (z && z.look === 'flowers') { if (h < .8) flower(g, X + 2 + (h * 97 | 0) % 10, Y + 2 + (h * 53 | 0) % 8); if (h < .45) flower(g, X + 9 - (h * 31 | 0) % 6, Y + 9); return; }
   if (z && z.look === 'grove') { g.fillStyle = 'rgba(20,60,30,.16)'; g.fillRect(X, Y, T, T);
-    if (h < .07) { const mx = X + 4 + (h * 400 | 0) % 8, my = Y + 6; g.fillStyle = '#f1e6d2'; g.fillRect(mx + 1, my + 3, 2, 3); g.fillStyle = '#b8693f'; g.fillRect(mx, my, 4, 3); g.fillStyle = '#e0a070'; g.fillRect(mx + 1, my, 1, 1); } return; }
+    if (h < .06) g.drawImage(kt('town', 29), X + 4, Y + 6, 9, 9); return; }   // little mushrooms (Tiny Town, small so they don't look like a find)
   let wet = false; for (let d = 1; d <= 2 && !wet; d++) for (const [dx, dy] of [[0, -d], [0, d], [-d, 0], [d, 0]]) if (gAt(x + dx, y + dy) === 6) wet = true;
-  if (wet && h < .5) { g.fillStyle = '#3f7f30'; const fx = X + 2 + (h * 120 | 0) % 11; g.fillRect(fx, Y + 6, 1, 7); g.fillRect(fx + 2, Y + 4, 1, 9); g.fillRect(fx + 4, Y + 7, 1, 6); g.fillStyle = '#6fbf4a'; g.fillRect(fx + 2, Y + 4, 1, 2); } }
+  if (wet && h < .18) g.drawImage(kt('farm', h < .09 ? 64 : 80), X, Y); }   // bank plants (Tiny Farm)
 // map check (tests and the build): every point must sit inside the map, have its own id, stand on an open tile and be
 // reachable from the entry. o = { x0, y0, w, h, blocked(x, y), entry: [x, y], points: [{ id, x, y }] } → problems (text)
 mapCheck = function mapCheck(o) { const bad = [], seen = new Set([o.entry.join()]), q = [o.entry], ids = new Set();
@@ -486,20 +487,15 @@ mapCheck = function mapCheck(o) { const bad = [], seen = new Set([o.entry.join()
   rect(0, 0, FW - 1, FH - 1, (x, y) => { if (lg(x, y) === 7) FPIER.push([FX0 + x, FY0 + y]); });   // boards drawn by groundOver
   // mine face, camp fire, pier posts, lily pads
   const MX = (FX0 + FL.mine.x) * T, MY0 = (FY0 + FL.mine.y) * T;
-  add(MY0 + 3 * T + 15, g => { const f = (a, b, w, h, c) => { g.fillStyle = c; g.fillRect(MX + a, MY0 + b, w, h); };
-    f(0, -10, 9 * T, 4 * T + 10, O); f(2, -8, 9 * T - 4, 4 * T + 6, '#8d8a86'); for (let i = 0; i < 14; i++) f(4 + (i * 37) % (9 * T - 16), -4 + (i * 23) % (4 * T - 6), 10, 5, i % 2 ? '#a5a29d' : '#77746f');
-    f(4 * T - 6, 2 * T - 4, 2 * T + 12, 2 * T + 4, O); f(4 * T - 4, 2 * T - 2, 2 * T + 8, 2 * T + 2, '#2a2230');
-    f(4 * T - 6, 2 * T - 8, 2 * T + 12, 5, '#7a4a2c'); f(4 * T - 6, 2 * T - 4, 4, 2 * T + 4, '#7a4a2c'); f(6 * T + 2, 2 * T - 4, 4, 2 * T + 4, '#7a4a2c');
-    f(4 * T + 4, 3 * T + 2, 2 * T - 8, 3, '#8a5a36'); f(4 * T + 6, 3 * T - 6, 2 * T - 12, 3, '#8a5a36'); });   // boards across: closed
+  add(MY0 + 3 * T + 15, g => { g.fillStyle = O; g.fillRect(MX - 1, MY0 - 1, 9 * T + 2, 4 * T + 2);
+    for (let j = 0; j < 4; j++) for (let i = 0; i < 9; i++) g.drawImage(kt('town', 126), MX + i * T, MY0 + j * T);           // stone wall (Tiny Town)
+    g.fillStyle = '#1b1422'; g.fillRect(MX + 4 * T + 3, MY0 + 2 * T + 3, 2 * T - 6, 2 * T - 3);                          // dark inside the arch
+    [[111, 0, 0], [112, 1, 0], [123, 0, 1], [124, 1, 1]].forEach(([id, i, j]) => g.drawImage(kt('town', id), MX + (4 + i) * T, MY0 + (2 + j) * T)); });   // barred arch: closed
   setBlk(FX0 + FL.camp.fire[0], FY0 + FL.camp.fire[1], 1);
   add((FY0 + FL.camp.fire[1]) * T + 14, (g, t) => { const x = (FX0 + FL.camp.fire[0]) * T, y = (FY0 + FL.camp.fire[1]) * T; g.fillStyle = '#77746f'; for (let i = 0; i < 7; i++) { const a = i / 7 * 6.28; g.fillRect(x + 6 + Math.cos(a) * 6, y + 9 + Math.sin(a) * 4, 4, 3); }
     g.fillStyle = '#7a4a2c'; g.fillRect(x + 2, y + 8, 12, 3); g.fillRect(x + 5, y + 5, 3, 9); });
-  for (const [x, y] of FL.camp.seats) ((x, y) => { setBlk(FX0 + x, FY0 + y, 1); add((FY0 + y) * T + 12, g => { g.fillStyle = O; g.fillRect((FX0 + x) * T, (FY0 + y) * T + 6, 16, 8); g.fillStyle = '#9d6a3f'; g.fillRect((FX0 + x) * T + 1, (FY0 + y) * T + 7, 14, 6); }); })(x, y);   // log seats
-  for (const [rx, ry, n] of FL.ropes) { for (let i = 0; i < n; i++) setBlk(FX0 + rx + i, FY0 + ry, 1);   // rope across a closed way: posts at the ends
-    add((FY0 + ry) * T + 13, g => { const X = (FX0 + rx) * T, Y = (FY0 + ry) * T; g.fillStyle = O; g.fillRect(X + 2, Y, 6, 15); g.fillRect(X + n * T - 8, Y, 6, 15);
-      g.fillStyle = '#8a5a36'; g.fillRect(X + 3, Y + 1, 4, 13); g.fillRect(X + n * T - 7, Y + 1, 4, 13); g.fillStyle = '#e8d3a0';
-      for (let k = 0; k <= (n * T - 10); k += 2) g.fillRect(X + 5 + k, Y + 5 + Math.round(Math.sin(k / (n * T - 10) * Math.PI) * 4), 2, 2);
-      g.fillStyle = '#c0392b'; g.fillRect(X + n * T / 2 - 3, Y + 7, 6, 5); }); }
+  for (const [x, y] of FL.camp.seats) ((x, y) => { setBlk(FX0 + x, FY0 + y, 1); add((FY0 + y) * T + 12, g => g.drawImage(kt('town', 106), (FX0 + x) * T, (FY0 + y) * T)); })(x, y);   // log seats (Tiny Town log)
+  for (const [rx, ry, n] of FL.ropes) for (let i = 0; i < n; i++) fence(FX0 + rx + i, FY0 + ry, i === 0 ? 0 : i === n - 1 ? 2 : 1);   // a fence across a closed way (Maeve, like the village)
   // bamboo clumps in the bamboo zones (blocking, like trees)
   for (const z of FL.zones) if (z.look === 'bamboo') rect(z.box[0], z.box[1], z.box[2], z.box[3], (lx, ly) => { const x = FX0 + lx, y = FY0 + ly;
     // every other row and column (open lanes between, so nothing gets walled in), most of them filled, off the paths
