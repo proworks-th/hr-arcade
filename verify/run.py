@@ -118,6 +118,26 @@ def hub(page, base, shot):
     shot('hub')  # last: its full-page capture resets touch emulation
 
 
+def news(page, base, shot):
+    """'มีอะไรใหม่' popup (every release adds an entry, see CLAUDE.md): it opens on entry, the newest entry is first
+    and marked ใหม่, 3–7 lines, and โอเค closes it."""
+    page.goto(base + '/index.html?test=1&news')
+    page.wait_for_function("window.__app && typeof News !== 'undefined'", timeout=5000)
+    page.wait_for_timeout(1200)   # a brand-new test player counts as having seen it (onboarding instead), so open it like the 📰 button does
+    page.evaluate("document.querySelectorAll('.overlay').forEach(o => o.remove()); News.open()")
+    page.wait_for_selector('.overlay .news', timeout=3000)
+    page.wait_for_timeout(400)
+    st = page.evaluate("(() => { const s = document.querySelector('.overlay .news section'); return { top: NEWS[0].id, latest: News.latest, n: NEWS[0].items.length, h: s && s.querySelector('h3').textContent, ids: NEWS.map(x => x.id) }; })()")
+    bad = []
+    if st['top'] != st['latest'] or 'ใหม่' not in (st['h'] or '') or not 3 <= st['n'] <= 7 or st['ids'] != sorted(st['ids'], reverse=True) or len(set(st['ids'])) != len(st['ids']):
+        bad.append(['news popup', st])
+    shot('news')
+    page.click('.overlay .news .btn.primary')
+    page.wait_for_function("!document.querySelector('.overlay .news')", timeout=2000)
+    if bad:
+        raise AssertionError(bad)
+
+
 def solo(game, play_ms=1200):
     def run(page, base, shot):
         page.goto(base + '/index.html?test=1')
@@ -794,6 +814,13 @@ def forest(page, base, shot):
     # forage: walk onto a find; shake the first tree
     page.evaluate("(() => { const f = Forest._test.finds()[0]; Village._dbg.W.place([f.x, f.y]); })()")
     page.wait_for_function("((Prog.get().fx || {}).fp || []).length === 1", timeout=3000)
+    # finds are shared (3 Dec 2026): mine is marked taken in the DB; a coworker takes find 1 first → it is gone for me
+    sh = page.evaluate("""(async () => { const M = await import('/verify/mocks/firebase-database.js'), r = M.ref(null, 'rooms/_vil/finds'), v = (await M.get(r)).val() || {};
+      const mine = !!(v.p && v.p[0]); v.p = v.p || {}; v.p[1] = { k: 'x', n: 'พี่ฝน' }; await M.set(r, v);
+      await new Promise(z => setTimeout(z, 300)); const f = Forest._test.finds()[1]; Village._dbg.W.place([f.x, f.y]);
+      await new Promise(z => setTimeout(z, 900)); return { mine, taken: Object.keys(Forest._test.taken()), fp: Prog.get().fx.fp.length }; })()""")
+    if not sh['mine'] or '1' not in sh['taken'] or sh['fp'] != 1:
+        bad.append(['shared finds', sh])
     # tap the tree's crown in the world (not its pill): you walk to it and shake it
     page.evaluate("(() => { const W = Village._dbg.W, t = W.forest.trees[0]; W.place([t.x, t.y + 1]); W.forest.tapTile(t.x, t.y - 1); })()")
     page.wait_for_function("((Prog.get().fx || {}).sh || []).length === 1", timeout=4000)
@@ -860,7 +887,7 @@ def forest(page, base, shot):
         raise AssertionError('forest wrong: ' + json.dumps(bad, ensure_ascii=False))
 
 
-SCREENS = {'office': office, 'farm': farm, 'hub': hub, 'tower': tower, 'village': village, 'forest': forest, 'spot': solo('spot'), 'run': solo('run'), 'whack': solo('whack'), 'stack': solo('stack', 600),
+SCREENS = {'office': office, 'farm': farm, 'hub': hub, 'news': news, 'tower': tower, 'village': village, 'forest': forest, 'spot': solo('spot'), 'run': solo('run'), 'whack': solo('whack'), 'stack': solo('stack', 600),
            'tetris': solo('tetris'), 'stamp': solo('stamp'), 'barista': solo('barista', 2500), 'toss': solo('toss'), 'slack': solo('slack', 2000), 'conga': solo('conga', 2000), 'prism': solo('prism'), 'desk': solo('desk'), 'dungeon': dungeon, 'dungeon-leave': dungeon_leave,
            'party': party2d}
 

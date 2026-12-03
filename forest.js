@@ -8,7 +8,7 @@
 // Saved in prog.fx = { d, fp: [picked find], sh: [shaken tree], ch: chops today, bag: {id: n}, book: {fish: n}, rod, axe, sd, sn (sold today) }.
 'use strict';
 const Forest = (() => {
-  let V = null, proj = {}, trees = {}, watching = false, t = 0;
+  let V = null, proj = {}, trees = {}, taken = {}, watching = false, t = 0;   // taken = today's finds someone picked { i: { k, n } } (shared)
   const PROJ = [
     { id: 'path', n: '🛤️ ทางเดินเข้าป่า', cost: 150000, opens: 'เปิดประตูป่า · เก็บของป่า · เขย่าต้นไม้' },
     { id: 'pier', n: '🎣 ท่าน้ำ', cost: 200000, opens: 'เปิดจุดตกปลา 5 จุด: แม่น้ำ · บึง · ปลายท่าน้ำ (น้ำลึก)' },
@@ -49,7 +49,8 @@ const Forest = (() => {
   const cur = () => PROJ.find(p => !done(p.id)) || null;
   const gateOpen = () => done('path'), fishOpen = () => done('pier');
   function watch() { if (watching || !V || !V.O() || !V.O().watchProj) return; watching = true; V.O().watchProj(v => { proj = v || {}; V.rerender(isFx); });
-    if (V.O().watchTrees) V.O().watchTrees(v => { trees = v || {}; }); }
+    if (V.O().watchTrees) V.O().watchTrees(v => { trees = v || {}; });
+    if (V.O().watchFinds) V.O().watchFinds(v => { const was = taken; taken = v && v.d === bkkDay() ? v.p || {} : {}; stolen(was); }); }
   async function give(id, n, items) {
     const p0 = Prog.get(), coins = p0.coins | 0, name = V.myName(), k = V.myKey(), Pj = P(id);
     if (!Pj || done(id) || cur() !== Pj) return; if (!name) return V.toast('ตั้งชื่อก่อน แล้วค่อยร่วมทำโครงการนะ');
@@ -98,13 +99,26 @@ const Forest = (() => {
       finds.push({ i: finds.length, x, y, id }); }
     return finds;
   }
-  function pickFind(f) {
+  // finds are SHARED (3 Dec 2026): the same 12 spots for the whole office, first to walk onto one takes it (rooms/_vil/finds)
+  const gone = f => !!taken[f.i] || fx().fp.includes(f.i);
+  const busy = new Set();
+  function stolen(was) {   // a find you were walking to (or standing near) got picked by someone else
+    const me = V && V.me(); if (!me) return; const k = V.myKey();
+    for (const f of todayFinds()) { const tk = taken[f.i]; if (!tk || was[f.i] || tk.k === k) continue;
+      if (Math.hypot(f.x - me.x, f.y - me.y) < 6) V.toast(`🫣 ${tk.n || 'เพื่อน'} เก็บ${itemOf(f.id).n}ไปก่อน!`); } }
+  async function pickFind(f) {
+    if (gone(f) || busy.has(f.i)) return; busy.add(f.i);
+    const k = V.myKey() || '', n = V.myName() || '';
+    let r = null; try { r = await V.O().txFinds(v => { const d = bkkDay(); if (!v || v.d !== d) v = { d, p: {} }; v.p = v.p || {}; if (v.p[f.i]) return; v.p[f.i] = { k, n }; return v; }); } catch (e) { r = null; }
+    busy.delete(f.i);
+    if (!r || !r.committed) { const tk = taken[f.i]; return V.toast(tk ? `🫣 ${tk.n || 'เพื่อน'} เก็บไปก่อนแล้ว` : 'เก็บไม่สำเร็จ ลองใหม่อีกครั้ง'); }
+    taken[f.i] = { k, n };
     const p = st(); if (p.fx.fp.includes(f.i)) return; p.fx.fp.push(f.i); Prog.put(p);
     const rare = Math.random() < .03 + bon('forage', 'rare'), id = rare ? 'khon' : f.id, two = Math.random() < bon('forage', 'dbl');
     bagAdd(id, two ? 2 : 1); const it = itemOf(id); econ('fx_forage', 1);
     const W = V.W(); if (W) W.fx.burst((f.x + .5) * 16, f.y * 16 + 10, rare ? 14 : 7, { c: rare ? ['#ffd23f', '#fff'] : ['#7be07b', '#fff'], sp: 34, up: 20, g: 60 });
     xpAdd('forage', rare ? 15 : 6, 'forage');
-    V.toast(`${it.e} เก็บ${it.n}${two ? ' ×2' : ''}${rare ? ' ✨ หายาก!' : ''} · วันนี้ ${fx().fp.length}/${FINDS}`);
+    V.toast(`${it.e} เก็บ${it.n}${two ? ' ×2' : ''}${rare ? ' ✨ หายาก!' : ''} · เหลือในป่า ${todayFinds().filter(x => !gone(x)).length}/${FINDS}`);
     V.rerender(isFx);
   }
   function shake(i) {
@@ -241,7 +255,7 @@ const Forest = (() => {
     watch,
     // per frame (village liveTick): forage pickups by walking over them, fishing timer
     tick(dt) { if (!V) return; t += dt; watch(); const W = V.W(); if (!W || !W.forest || !W.forest.here()) { C = null; if (F) { F = null; if (isFx('fish')) V.close(); } return; }
-      const me = V.me(), got = fx().fp; for (const f of todayFinds()) if (!got.includes(f.i) && Math.abs(f.x - me.x) < .6 && Math.abs(f.y - me.y) < .6) pickFind(f);
+      const me = V.me(); for (const f of todayFinds()) if (!gone(f) && Math.abs(f.x - me.x) < .6 && Math.abs(f.y - me.y) < .6) pickFind(f);
       fishTick(); chopTick(); },
     // world drawing (village liveDraw): the float on the water
     draw(out, sc) { const W = V.W(); if (!F || !W || sc !== W.forest.room || F.ph === 'ready') return; const [tx, ty] = target(F.s), now = performance.now();
@@ -255,13 +269,13 @@ const Forest = (() => {
         const [gt, gi] = gateOpen() ? lab('tree', '🌲', 'ป่าริมหมู่บ้าน') : lab('lock', '🔒', `ป่าริมหมู่บ้าน${pc}`);
         B.pill(B.sx(W.forest.gate[0] * 16 + 8), B.sy(8 * 16 - 26), gt, { fs: 11, bg: gateOpen() ? '#dff5d0' : '#fff8d6', line: gateOpen() ? '#3f7a34' : '#3a2a20', hit: { fx: 'gate' }, keep: 1, ic: gi }); return; }
       if (scn !== W.forest.room) return;
-      const me = V.me(), got = fx().fp, bob = Math.sin(t * 3), ctx = B.ctx, S = B.S();
+      const me = V.me(), bob = Math.sin(t * 3), ctx = B.ctx, S = B.S();
       ctx.font = `${11 * S}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       if (fishOpen()) for (const s of W.forest.spots) { if (F && F.s === s) continue;   // fish rings on the water in front of each open spot
         const [dx, dy] = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }[s.face] || [0, -1], wx = B.sx((s.x + dx + .5) * 16), wy = B.sy((s.y + dy + .55) * 16);
         for (let k = 0; k < 2; k++) { const ph = (t * .55 + k * .5 + (s.x % 5) * .13) % 1; ctx.strokeStyle = `rgba(255,255,255,${(.75 * (1 - ph)).toFixed(2)})`; ctx.lineWidth = 1.3 * S;
           ctx.beginPath(); ctx.ellipse(wx, wy, (2 + ph * 6) * S, (1 + ph * 3) * S, 0, 0, 7); ctx.stroke(); } }
-      for (const f of todayFinds()) if (!got.includes(f.i)) { const fx0 = B.sx((f.x + .5) * 16), fy0 = B.sy((f.y + .5) * 16) - bob * S;
+      for (const f of todayFinds()) if (!gone(f)) { const fx0 = B.sx((f.x + .5) * 16), fy0 = B.sy((f.y + .5) * 16) - bob * S;
         ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.beginPath(); ctx.ellipse(fx0, fy0 + 7 * S + bob * S, 5 * S, 1.8 * S, 0, 0, 7); ctx.fill();   // shadow + soft light spot so green finds show on grass
         ctx.fillStyle = 'rgba(255,250,220,.45)'; ctx.beginPath(); ctx.arc(fx0, fy0, 8.5 * S, 0, 7); ctx.fill();
         if (!(icOn() && Icon.draw(ctx, f.id, fx0, fy0, 14 * S))) ctx.fillText(FOR[f.id][0], fx0, fy0); }
@@ -310,6 +324,6 @@ const Forest = (() => {
     // a strip for the 🎒 bag card: what you gathered in the forest (empty = nothing shown)
     bagStrip() { const it = bagItems(); if (!it.length) return '';
       return `<div style="margin:8px 0;padding:6px 8px;border-radius:8px;background:#eaf7dc;display:flex;flex-wrap:wrap;gap:6px;align-items:center"><b>🧺 ของป่า</b>${it.map(([id, n]) => { const o = itemOf(id); return `<span title="${o.n}">${icH(id, 20, o.e).replace('style="', 'style="display:inline-block;vertical-align:-5px;image-rendering:pixelated;')}×${n}</span>`; }).join('')}<button data-a="fxbag" style="margin-left:auto">ขาย / ใส่โครงการ</button></div>`; },
-    _test: { proj: () => proj, setProj(v) { proj = v || {}; }, finds: () => todayFinds(), fishing: () => F, chop: () => C, chopNow() { if (C) C.t0 = -1e9; }, trees: () => trees, restLeft, pull, cast, bite() { if (F && F.ph === 'wait') F.bite = performance.now(); } },
+    _test: { proj: () => proj, setProj(v) { proj = v || {}; }, finds: () => todayFinds(), taken: () => taken, fishing: () => F, chop: () => C, chopNow() { if (C) C.t0 = -1e9; }, trees: () => trees, restLeft, pull, cast, bite() { if (F && F.ph === 'wait') F.bite = performance.now(); } },
   };
 })();
