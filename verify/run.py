@@ -743,7 +743,7 @@ def forest(page, base, shot):
     page.goto(base + '/index.html?test=1')
     page.wait_for_function('window.__app', timeout=3000)
     page.evaluate(VILLAGE_SEED)
-    page.evaluate("(async () => { const M = await import('/verify/mocks/firebase-database.js'); await M.set(M.ref(null, 'rooms/_vil/proj'), {}); const p = Prog.get(); p.coins = 200000; p.fx = null; Prog.put(p); })()")
+    page.evaluate("(async () => { const M = await import('/verify/mocks/firebase-database.js'); await M.set(M.ref(null, 'rooms/_vil/proj'), {}); await M.set(M.ref(null, 'rooms/_vil/trees'), {}); const p = Prog.get(); p.coins = 200000; p.fx = null; Prog.put(p); })()")
     if page.is_visible('[data-view=village]'):
         page.click('[data-view=village]')
     page.wait_for_function("Village._dbg.ready && Village._dbg.W && Village._dbg.W.forest && typeof Forest !== 'undefined'", timeout=8000)
@@ -776,6 +776,23 @@ def forest(page, base, shot):
     s2 = page.evaluate(FX_ST)
     if s2['xf'] < 10 or sum(s2['bag'].values()) < 1:
         bad.append(['forage', s2])
+    # chopping (3 Dec 2026): a shaken tree asks for an axe → buy → chop → 🪵 ไม้, and the tree rests for everyone (mock DB)
+    page.evaluate("Village._dbg.act({ fx: 'tree', i: 0 })")
+    page.wait_for_timeout(300)
+    if 'ตัดไม้' not in page.evaluate(FX_ST)['card']:
+        bad.append(['axe card', page.evaluate(FX_ST)])
+    c0 = page.evaluate("Prog.get().coins")
+    page.click('.vil-card [data-a=fxAxe]')   # buying starts the chop on the tree you tapped
+    page.wait_for_function("Forest._test.chop()", timeout=3000)
+    page.wait_for_timeout(600)
+    shot('forest-chop')
+    page.evaluate("Forest._test.chopNow()")
+    page.wait_for_function("((Prog.get().fx || {}).bag || {}).wood >= 1 && Forest._test.restLeft(0) > 60000", timeout=4000)
+    ch = page.evaluate("(async () => { const M = await import('/verify/mocks/firebase-database.js'); const v = (await M.get(M.ref(null, 'rooms/_vil/trees/0'))).val(); Village._dbg.act({ fx: 'tree', i: 0 }); return { coins: Prog.get().coins, axe: Prog.get().fx.axe, ch: Prog.get().fx.ch, db: v && v.u > Date.now(), again: !!Forest._test.chop(), xf: Skills.xp('forage') } })()")
+    if ch['coins'] != c0 - 1000 or ch['axe'] != 1 or ch['ch'] != 1 or not ch['db'] or ch['again'] or ch['xf'] < s2['xf'] + 8:
+        bad.append(['chop', ch])
+    page.wait_for_timeout(300)
+    shot('forest-rest')
     # fishing: locked until 🎣 ท่าน้ำ is funded, then cast → early pull scares it → cast → bite → pull = caught
     page.evaluate("(() => { const W = Village._dbg.W, s = W.forest.spots.find(x => x.id === 'rw'); W.place([s.x, s.y]); Village._dbg.act({ fx: 'spot', id: 'rw' }); })()")
     page.wait_for_timeout(400)

@@ -830,15 +830,15 @@ html.touch #hub .vil-bar{flex-wrap:wrap;white-space:normal;overflow:visible}html
 <script src="desk.js?v=14"></script>
 <script src="season-art.js?v=5"></script>
 <script src="office.js?v=36"></script>
-<script src="skills.js?v=4"></script>
+<script src="skills.js?v=5"></script>
 <script src="profile.js?v=4"></script>
 <script src="wardrobe.js?v=9"></script>
 <script src="gacha.js?v=4"></script>
 <script src="hubroom.js?v=12"></script>
 <script src="tower.js?v=12"></script>
 <script src="village-world.js?v=38"></script>
-<script src="forest.js?v=1"></script>
-<script src="village.js?v=59"></script>
+<script src="forest.js?v=3"></script>
+<script src="village.js?v=60"></script>
 <script src="farm.js?v=15"></script>
 <script src="cloud.js?v=12"></script>
 <script src="news.js?v=25"></script>
@@ -888,7 +888,7 @@ $('#muteBtn').onclick=()=>{muted=!muted;store.set('muted',muted);renderMute()};
 
 /* ---------- online services (online.js, Firebase): ranking, presence, feed ---------- */
 let onlineMod=null;
-const loadRank=()=>onlineMod||(onlineMod=import('./online.js?v=40'));
+const loadRank=()=>onlineMod||(onlineMod=import('./online.js?v=41'));
 const loadOnline=loadRank;
 const PIX_AVAS=['p_office','p_woffice','p_whealth','p_tech','p_cat','p_dog'];
 const myAva=()=>{const a=store.get('partyAva','p_office');return PIX_AVAS.includes(a)?a:'p_office'};

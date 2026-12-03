@@ -1354,7 +1354,7 @@ const Village = (() => {
   }
   function pill(x, y, text, o = {}) {
     const fs = (o.fs || 12) * dpr; ctx.font = `600 ${fs}px "IBM Plex Sans Thai", sans-serif`;
-    const w = ctx.measureText(text).width + 14 * dpr, h = fs + 9 * dpr, l = x - w / 2, tp = y - h;
+    const w = ctx.measureText(text).width + 14 * dpr, h = fs + 9 * dpr, l = o.keep ? Math.max(6 * dpr, Math.min(cv.width - w - 6 * dpr, x - w / 2)) : x - w / 2, tp = y - h;   // keep: stay on screen (edge signs)
     ctx.fillStyle = o.bg || '#fff'; ctx.strokeStyle = o.line || '#3a2a20'; ctx.lineWidth = 2 * dpr;
     ctx.beginPath(); ctx.roundRect(l, tp, w, h, 7 * dpr); ctx.fill(); ctx.stroke();
     ctx.fillStyle = '#3a2a20'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(text, l + w / 2, tp + h / 2 + dpr);

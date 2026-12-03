@@ -2,7 +2,8 @@
 
 Status: BUILT (2 Dec 2026, branch skills-phase2, not pushed) — forest.js + forest scene in village-world.js; open
 questions taken at the drafted defaults (150k/200k/300k, 0.6 s + 0.02/level cap 1.1 s, gate at the west end of the
-main road). Deferred: axe chopping + shared tree rests (shake only, per player), forage spawns per player (same
+main road). 3 Dec: axe chopping added (🪓 1,000 🪙, chop 2.4 s → 1.4 s with Foraging level, 🪵 ไม้ worth 10, tree rests
+2 min for everyone via rooms/_vil/trees, 30 chops a day) + camera at eye level. Deferred: forage spawns per player (same
 seed for everyone, not first-come), mine contents (phase 2c), Cooking (2b).
 Was: DRAFT for owner review. Builds on `prd-skills-dungeon.md` §6 phase 2, `plan-skills-phase1.md`, lessons in
 `references-gathering.md`. Owner decisions (2 Dec): separate map behind a gate · opened by village projects · Foraging +
