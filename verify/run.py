@@ -748,6 +748,11 @@ def forest(page, base, shot):
         page.click('[data-view=village]')
     page.wait_for_function("Village._dbg.ready && Village._dbg.W && Village._dbg.W.forest && typeof Forest !== 'undefined'", timeout=8000)
     bad = []
+    # closed gate: tapping the arch itself (not only its pill) opens the project card (3 Dec 2026)
+    page.evaluate("Village._dbg.W.warp([1, 9]); Village._dbg.W.forest.tapTile(-2, 10)")
+    page.wait_for_timeout(900)
+    if 'โครงการหมู่บ้าน' not in page.evaluate(FX_ST)['card']:
+        bad.append(['tap on the gate arch', page.evaluate(FX_ST)])
     # closed gate: the pill opens the project card
     page.evaluate("Village._dbg.W.warp([1, 9]); Village._dbg.act({ fx: 'gate' })")
     page.wait_for_timeout(900)
@@ -828,7 +833,7 @@ def forest(page, base, shot):
     page.click('.vil-card [data-a=fxBook]')
     page.wait_for_timeout(300)
     shot('forest-book')
-    page.evaluate("Village._dbg.W.forest.leave()")
+    page.evaluate("(() => { const f = Village._dbg.W.forest, d = f.room.door; f.tapTile(d[0], d[1] - 1); })()")   # tap the way out itself
     page.wait_for_function("!Village._dbg.W.forest.here()", timeout=3000)
     if bad:
         raise AssertionError('forest wrong: ' + json.dumps(bad, ensure_ascii=False))

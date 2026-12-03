@@ -1275,7 +1275,9 @@ function pick(wx, wy) {
   if (scene && scene.mach) { const cx = Math.floor(wx / T), on = (c, r) => cx === c && wy >= r * T - 13 && wy < (r + 1) * T;
     const M = scene.mach.find(m => on(m.x, m.y)); if (M) return { mach: M }; if (on(...scene.board)) return { arank: 1 };
     if (on(...scene.gacha)) return { gacha: 1 }; if (on(...scene.party)) return { party: 1 }; if (on(...scene.alist)) return { alist: 1 }; }
+  if (scene && scene.kind === 'forest') { const cx = Math.floor(wx / T), cy = Math.floor(wy / T); if (cx >= FOREST.door[0] - 1 && cx <= FOREST.door[0] + 2 && cy >= FOREST.door[1] - 1 && cy <= FOREST.door[1]) return { fgate: 1 }; }
   if (scene) return null;
+  if (wx >= -3 * T && wx < -T && wy >= 7 * T - 8 && wy < 12 * T) return { fgate: 1 };   // the forest gate arch
   if (wx >= TOWER.x * T && wx < (TOWER.x + TOWER.w) * T && wy > 0 && wy < 7 * T + 4) return { tower: 1 };
   if (Math.floor(wx / T) === BOARD[0] && wy > BOARD[1] * T - 12 && wy < (BOARD[1] + 1) * T) return { board: 1 };
   for (const B of BUILDINGS) if (wx >= B.x * T && wx < (B.x + B.w) * T && wy >= B.y * T - 8 && wy < (B.y + B.h) * T) return { enter: B.room };
@@ -1289,6 +1291,7 @@ function pick(wx, wy) {
   return null; }
 const worldAt = e => { const b = cv.getBoundingClientRect(); return [(e.clientX - b.left) / SC + view.ox, (e.clientY - b.top) / SC + view.oy]; };
 function useHit(hit) {
+  if (hit?.fgate) return (H.forestGate && H.forestGate(), true);
   if (hit?.tower) return (H.tower(), true);
   if (hit?.board) return (H.board(), true);
   if (hit?.mach) return (playAt(hit.mach), true);
@@ -1326,7 +1329,7 @@ cv.addEventListener('pointerup', e => { const d = drag; drag = null; if (!d || d
 cv.addEventListener('pointercancel', () => { drag = null; });
 cv.addEventListener('pointerleave', () => { cam.ex = cam.ey = 0; });
 camB.onclick = () => camHome();
-cv.addEventListener('pointermove', e => { const [wx, wy] = worldAt(e), h = pick(wx, wy); hoverP = e.pointerType === 'mouse' ? h?.plot || null : null; cv.style.cursor = CUR[h?.npc ? 'talk' : h?.enter ? 'door' : h?.mach || h?.arank || h?.alist || h?.gacha || h?.party || h?.lot || h?.plot || h?.shop || h?.orders || h?.chest ? 'hand' : 'arrow']; });
+cv.addEventListener('pointermove', e => { const [wx, wy] = worldAt(e), h = pick(wx, wy); hoverP = e.pointerType === 'mouse' ? h?.plot || null : null; cv.style.cursor = CUR[h?.npc ? 'talk' : h?.enter || h?.fgate ? 'door' : h?.mach || h?.arank || h?.alist || h?.gacha || h?.party || h?.lot || h?.plot || h?.shop || h?.orders || h?.chest ? 'hand' : 'arrow']; });
 cv.addEventListener('pointerleave', () => { hoverP = null; });
 cv.style.cursor = CUR.arrow;
 exitB.onclick = () => { if (scene) { place(me, scene.out); me.dir = 'down'; } };
@@ -1424,6 +1427,7 @@ return { me, held, C, R,
   // 🌲 the forest scene (skills phase 2): village.js opens the gate, places forage, runs fishing and tree shaking
   forest: { get room() { return FOREST; }, get spots() { return FSPOTS; }, get trees() { return FTREES; }, get cells() { return FCELLS; }, gate: [-2, 9],
     here: () => !!scene && scene.kind === 'forest', enter() { closeCard(); warp(FOREST.entry); me.dir = 'up'; }, leave() { if (scene && scene.kind === 'forest') { closeCard(); warp(FOREST.out); me.dir = 'right'; } },
+    tapTile: (x, y) => useHit(pick((x + .5) * T, (y + .5) * T)),   // tests: tap a world tile like a finger would
     findsAt(x, y) { const z = FZ(x - FX0, y - FY0); return z && z.finds.length ? z.finds : null; },
     zoneAt: (x, y) => (FZ(x - FX0, y - FY0) || {}).id || '',
     closedReach() { const { seen } = mapCheck({ x0: FX0, y0: FY0, w: FW, h: FH, blocked: (x, y) => !!blk(x, y), entry: FOREST.entry, points: [] });

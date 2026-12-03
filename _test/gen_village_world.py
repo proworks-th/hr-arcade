@@ -798,6 +798,7 @@ return { me, held, C, R,
   // 🌲 the forest scene (skills phase 2): village.js opens the gate, places forage, runs fishing and tree shaking
   forest: { get room() { return FOREST; }, get spots() { return FSPOTS; }, get trees() { return FTREES; }, get cells() { return FCELLS; }, gate: [-2, 9],
     here: () => !!scene && scene.kind === 'forest', enter() { closeCard(); warp(FOREST.entry); me.dir = 'up'; }, leave() { if (scene && scene.kind === 'forest') { closeCard(); warp(FOREST.out); me.dir = 'right'; } },
+    tapTile: (x, y) => useHit(pick((x + .5) * T, (y + .5) * T)),   // tests: tap a world tile like a finger would
     findsAt(x, y) { const z = FZ(x - FX0, y - FY0); return z && z.finds.length ? z.finds : null; },
     zoneAt: (x, y) => (FZ(x - FX0, y - FY0) || {}).id || '',
     closedReach() { const { seen } = mapCheck({ x0: FX0, y0: FY0, w: FW, h: FH, blocked: (x, y) => !!blk(x, y), entry: FOREST.entry, points: [] });
@@ -811,6 +812,12 @@ return { me, held, C, R,
     dump() { const R = f => { const o = []; for (let y = FY0 - 1; y <= FY0 + FH + 1; y++) { let r = ''; for (let x = FX0 - 1; x <= FX0 + FW; x++) r += String(f(x, y) ?? '-'); o.push(r); } return o; };   // tests: the forest's grid as text
       return { g: R(gAt), b: R(blk), spots: FSPOTS, trees: FTREES, cells: FCELLS }; },
     walk(c, cb) { closeCard(); me.after = null; travel(me, c, cb || null); }, face(d) { me.dir = d; }, say: (t, ms) => say(me, t, ms || 1200, true) } };"""
+# 3 Dec 2026: the forest gate arch (village) and the forest's way out are tappable like a door, not only their signs
+rep("  if (scene) return null;\n  if (wx >= TOWER.x * T",
+    "  if (scene && scene.kind === 'forest') { const cx = Math.floor(wx / T), cy = Math.floor(wy / T); if (cx >= FOREST.door[0] - 1 && cx <= FOREST.door[0] + 2 && cy >= FOREST.door[1] - 1 && cy <= FOREST.door[1]) return { fgate: 1 }; }\n"
+    "  if (scene) return null;\n  if (wx >= -3 * T && wx < -T && wy >= 7 * T - 8 && wy < 12 * T) return { fgate: 1 };   // the forest gate arch\n  if (wx >= TOWER.x * T")
+rep("  if (hit?.tower) return (H.tower(), true);", "  if (hit?.fgate) return (H.forestGate && H.forestGate(), true);\n  if (hit?.tower) return (H.tower(), true);")
+rep("h?.enter ? 'door'", "h?.enter || h?.fgate ? 'door'")
 s = s.replace("@@API@@", API)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from forest_layout import compile_layout
