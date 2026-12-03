@@ -29,15 +29,16 @@ function pxa(rows) { const key = rows.join('|'); if (pxCache[key]) return pxCach
 const cropArt = id => pxa(CROPS[id][5]), cropName = id => CROPS[id][0];
 const cropURL = {}; const cropImg = id => cropURL[id] ??= (() => { const s = cropArt(id), c = mk(s.width * 3, s.height * 3);
   const g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(s, 0, 0, c.width, c.height); return c.toDataURL(); })();
+K.town = await img('assets/village/tinytown.png');   // Kenney Tiny Town (CC0): the forest's stone arch, wall, logs, mushrooms
 const ktc = {};
 const kt = (sh, id) => ktc[sh + id] ??= (() => { const s = K[sh], cols = s.width / 16, c = mk(16, 16); c.getContext('2d').drawImage(s, (id % cols) * 16, (id / cols | 0) * 16, 16, 16, 0, 0, 16, 16); return c; })();
 function tiles(sh, rows) { const c = mk(Math.max(...rows.map(r => r.length)) * 16, rows.length * 16), g = c.getContext('2d');
   rows.forEach((r, y) => r.forEach((id, x) => { if (id != null) g.drawImage(kt(sh, id), x * 16, y * 16); })); return c; }
 
-let T, VC, VR, VM, RX0, C, R, O, RS, rnd, ri, WX0, WY0, inW, grid, G, block, res, gAt, setG, blk, setBlk, resAt, setRes, rect, PARK, POND_K, LANDING, TOWER, BOARD, WELL, STAGE_TH, ROOFS, ROOF_IN, WALLS, WALL_IN, LOTS, MY, BED_AT, ROOMS, ROOM, makeRoom, sceneOf, ga, alphaAt, qStats, WANT, QPICK, grassAt, hexRGB, paint, cottageRaw, bigRaw, houseCache, isBig, hasHouse, houseFor, sprite, SIGN, STAKE, JAR, LANTERN, BOARD_S, WELL_S, LAMP, SCAFF, FOUND, BRICKS, tower, STALL, BED, SOFA, COUNTER, COFFEE, RACK, MIRROR, FRAME, MENU, WLAMP, RUG, BUNT, skyAt, objs, glows, places, add, MAPLE, tree, fence, at, put, putS, bunting, G_ORDER, gCells, flower, lot, cityB, BUILDINGS, building, REED, SALA, BED_F, DECK, POND_E, PIER, LANE_W, LANE_E, ROAD_X0, ROAD_X1, CARS, barn, BARN, ANIM, PLOTS, CHEST_S, inLot, free, furnish, inV, hashXY, drawCab, drawListSign, drawGachaM, drawPartyDoor, drawTrophy, CHUNK, CHUNK_PX, CHUNKS, groundTile, groundOver, LOT_DIRT, GW, GH, gi, TILE_SEED, TILE_V, TILE_B, tileV, tileB, chunkAt, drawGround;
+let TAPS, T, VC, VR, VM, RX0, C, R, O, RS, rnd, ri, WX0, WY0, inW, grid, G, block, res, gAt, setG, blk, setBlk, resAt, setRes, rect, PARK, POND_K, LANDING, TOWER, BOARD, WELL, STAGE_TH, ROOFS, ROOF_IN, WALLS, WALL_IN, LOTS, MY, BED_AT, ROOMS, ROOM, makeRoom, sceneOf, ga, alphaAt, qStats, WANT, QPICK, grassAt, hexRGB, paint, cottageRaw, bigRaw, houseCache, isBig, hasHouse, houseFor, sprite, SIGN, STAKE, JAR, LANTERN, BOARD_S, WELL_S, LAMP, SCAFF, FOUND, BRICKS, tower, STALL, BED, SOFA, COUNTER, COFFEE, RACK, MIRROR, FRAME, MENU, WLAMP, RUG, BUNT, skyAt, objs, glows, places, add, MAPLE, tree, fence, at, put, putS, bunting, G_ORDER, gCells, flower, lot, cityB, BUILDINGS, building, REED, SALA, BED_F, DECK, POND_E, PIER, LANE_W, LANE_E, ROAD_X0, ROAD_X1, CARS, barn, BARN, ANIM, PLOTS, CHEST_S, inLot, free, furnish, inV, hashXY, drawCab, drawListSign, drawGachaM, drawPartyDoor, drawTrophy, FL, FX0, FY0, FW, FH, FOREST, inF, atF, FSPOTS, FTREES, FCELLS, FPIER, FZ, fdecor, mapCheck, CHUNK, CHUNK_PX, CHUNKS, groundTile, groundOver, LOT_DIRT, GW, GH, gi, TILE_SEED, TILE_V, TILE_B, tileV, tileB, chunkAt, drawGround;
 function buildWorld() {
 /* ============ world grid: the live 48×34 village, grown to 72×48, plus a strip of rooms off to the right ============ */
-T = 16, VC = 72, VR = 48, VM = 3, RX0 = 76, C = RX0 + 8 * 16, R = VR + VM, O = '#3b2316';   // VM: border tiles round the village
+T = 16, VC = 72, VR = 48, VM = 3, RX0 = 76, C = RX0 + 8 * 16 + 52, R = VR + VM, O = '#3b2316';   // VM: border tiles round the village
 RS = 7;   // random state: the ground chunks set it per tile, so lazy painting gives the same speckles
 rnd = () => (RS = RS * 16807 % 2147483647) / 2147483647;
 ri = n => Math.floor(rnd() * n);
@@ -93,7 +94,8 @@ makeRoom = function makeRoom(o) { const i = o.slot ?? ROOMS.length, x0 = RX0 + 2
   rect(x0, y0, x0 + o.w - 1, y0 + o.h - 1, (x, y) => { const wall = y < y0 + 2; setG(x, y, wall ? 9 : 8); setBlk(x, y, wall ? 1 : 0); });
   setG(r.door[0], r.door[1], 11); setBlk(r.door[0], r.door[1], 0);
   ROOMS.push(r); if (o.key) ROOM[o.key] = r; return r; }
-sceneOf = c => ROOMS.find(r => c[0] >= r.x0 && c[0] < r.x0 + r.w && c[1] >= r.y0 && c[1] <= r.y0 + r.h) || null;
+sceneOf = c => ROOMS.find(r => c[0] >= r.x0 && c[0] < r.x0 + r.w && c[1] >= r.y0 && c[1] <= r.y0 + r.h)
+  || (FOREST && c[0] >= FOREST.x0 && c[0] < FOREST.x0 + FOREST.w && c[1] >= FOREST.y0 && c[1] <= FOREST.y0 + FOREST.h ? FOREST : null);
 
 /* ============ grass autotile from the Maeve sheet ============ */
 ga = (() => { const c = mk(S.grass.width, S.grass.height), g = c.getContext('2d'); g.drawImage(S.grass, 0, 0); return g.getImageData(0, 0, c.width, c.height); })();
@@ -447,12 +449,94 @@ drawPartyDoor = function drawPartyDoor(g, x, y, t) { const f = (a, b, w, h, c) =
 drawTrophy = function drawTrophy(g, x, y) { const f = (a, b, w, h, c) => { g.fillStyle = c; g.fillRect(x + a, y + b, w, h); };
   f(1, -10, 14, 25, O); f(2, -9, 12, 18, '#f7e3b5'); f(2, 9, 12, 5, '#a8643a'); f(5, -7, 6, 5, '#ffd23f'); f(7, -2, 2, 3, '#ffd23f'); f(5, 1, 6, 1, '#c99a1a');
   for (let i = 0; i < 3; i++) f(4, 3 + i * 2, 8, 1, '#c9a27a'); }
+/* ============ 🌲 ป่าริมหมู่บ้าน: river + pier, pond, paths, a closed mine, a camp clearing (skills phase 2, 2 Dec 2026) ============ */
+// Local tiles lx 0..FW-1, ly 0..FH-1; the ring one tile outside is painted grass and blocked. The bottom middle (door) leads
+// back to the village gate. Lists for village.js: FSPOTS fishing spots, FTREES shakeable trees, FCELLS forage cells.
+// The layout itself is data: _test/forest_layout.py (one source for the engine and the plan picture), compiled into FL.
+FL = {"w":46,"h":36,"door":23,"top":1,"ground":[[-1,4,-1,4,6,1],[0,4,0,4,6,1],[1,4,1,4,6,1],[-1,5,-1,5,6,1],[0,5,0,5,6,1],[1,5,1,5,6,1],[-1,6,-1,6,6,1],[0,6,0,6,6,1],[1,6,1,6,6,1],[2,4,2,4,6,1],[2,5,2,5,6,1],[2,6,2,6,6,1],[3,4,3,4,6,1],[3,5,3,5,6,1],[3,6,3,6,6,1],[4,4,4,4,6,1],[4,5,4,5,6,1],[4,6,4,6,6,1],[5,5,5,5,6,1],[5,6,5,6,6,1],[3,7,3,7,6,1],[4,7,4,7,6,1],[5,7,5,7,6,1],[6,5,6,5,6,1],[6,6,6,6,6,1],[6,7,6,7,6,1],[7,5,7,5,6,1],[7,6,7,6,6,1],[7,7,7,7,6,1],[8,5,8,5,6,1],[8,6,8,6,6,1],[8,7,8,7,6,1],[9,5,9,5,6,1],[9,6,9,6,6,1],[9,7,9,7,6,1],[10,5,10,5,6,1],[10,6,10,6,6,1],[10,7,10,7,6,1],[11,5,11,5,6,1],[11,6,11,6,6,1],[11,7,11,7,6,1],[12,5,12,5,6,1],[12,6,12,6,6,1],[12,7,12,7,6,1],[13,5,13,5,6,1],[13,6,13,6,6,1],[13,7,13,7,6,1],[14,5,14,5,6,1],[14,6,14,6,6,1],[14,7,14,7,6,1],[15,5,15,5,6,1],[15,6,15,6,6,1],[15,7,15,7,6,1],[16,5,16,5,6,1],[16,6,16,6,6,1],[16,7,16,7,6,1],[17,5,17,5,6,1],[17,6,17,6,6,1],[17,7,17,7,6,1],[18,5,18,5,6,1],[18,6,18,6,6,1],[18,7,18,7,6,1],[19,5,19,5,6,1],[19,6,19,6,6,1],[19,7,19,7,6,1],[17,8,17,8,6,1],[18,8,18,8,6,1],[19,8,19,8,6,1],[20,6,20,6,6,1],[20,7,20,7,6,1],[20,8,20,8,6,1],[21,6,21,6,6,1],[21,7,21,7,6,1],[21,8,21,8,6,1],[22,6,22,6,6,1],[22,7,22,7,6,1],[22,8,22,8,6,1],[23,6,23,6,6,1],[23,7,23,7,6,1],[23,8,23,8,6,1],[21,9,21,9,6,1],[22,9,22,9,6,1],[23,9,23,9,6,1],[24,7,24,7,6,1],[24,8,24,8,6,1],[24,9,24,9,6,1],[25,7,25,7,6,1],[25,8,25,8,6,1],[25,9,25,9,6,1],[26,7,26,7,6,1],[26,8,26,8,6,1],[26,9,26,9,6,1],[27,7,27,7,6,1],[27,8,27,8,6,1],[27,9,27,9,6,1],[28,7,28,7,6,1],[28,8,28,8,6,1],[28,9,28,9,6,1],[29,7,29,7,6,1],[29,8,29,8,6,1],[29,9,29,9,6,1],[27,10,27,10,6,1],[28,10,28,10,6,1],[29,10,29,10,6,1],[30,8,30,8,6,1],[30,9,30,9,6,1],[30,10,30,10,6,1],[31,8,31,8,6,1],[31,9,31,9,6,1],[31,10,31,10,6,1],[32,8,32,8,6,1],[32,9,32,9,6,1],[32,10,32,10,6,1],[33,8,33,8,6,1],[33,9,33,9,6,1],[33,10,33,10,6,1],[34,8,34,8,6,1],[34,9,34,9,6,1],[34,10,34,10,6,1],[35,8,35,8,6,1],[35,9,35,9,6,1],[35,10,35,10,6,1],[36,8,36,8,6,1],[36,9,36,9,6,1],[36,10,36,10,6,1],[37,8,37,8,6,1],[37,9,37,9,6,1],[37,10,37,10,6,1],[35,11,35,11,6,1],[36,11,36,11,6,1],[37,11,37,11,6,1],[38,9,38,9,6,1],[38,10,38,10,6,1],[38,11,38,11,6,1],[39,9,39,9,6,1],[39,10,39,10,6,1],[39,11,39,11,6,1],[40,9,40,9,6,1],[40,10,40,10,6,1],[40,11,40,11,6,1],[41,9,41,9,6,1],[41,10,41,10,6,1],[41,11,41,11,6,1],[42,9,42,9,6,1],[42,10,42,10,6,1],[42,11,42,11,6,1],[43,9,43,9,6,1],[43,10,43,10,6,1],[43,11,43,11,6,1],[44,9,44,9,6,1],[44,10,44,10,6,1],[44,11,44,11,6,1],[42,12,42,12,6,1],[43,12,43,12,6,1],[44,12,44,12,6,1],[45,10,45,10,6,1],[45,11,45,11,6,1],[45,12,45,12,6,1],[46,10,46,10,6,1],[46,11,46,11,6,1],[46,12,46,12,6,1],[18,3,18,3,6,1],[19,3,19,3,6,1],[20,3,20,3,6,1],[21,3,21,3,6,1],[22,3,22,3,6,1],[17,4,17,4,6,1],[18,4,18,4,6,1],[19,4,19,4,6,1],[20,4,20,4,6,1],[21,4,21,4,6,1],[22,4,22,4,6,1],[23,4,23,4,6,1],[16,5,16,5,6,1],[17,5,17,5,6,1],[18,5,18,5,6,1],[19,5,19,5,6,1],[20,5,20,5,6,1],[21,5,21,5,6,1],[22,5,22,5,6,1],[23,5,23,5,6,1],[24,5,24,5,6,1],[16,6,16,6,6,1],[17,6,17,6,6,1],[18,6,18,6,6,1],[19,6,19,6,6,1],[20,6,20,6,6,1],[21,6,21,6,6,1],[22,6,22,6,6,1],[23,6,23,6,6,1],[24,6,24,6,6,1],[17,7,17,7,6,1],[18,7,18,7,6,1],[19,7,19,7,6,1],[20,7,20,7,6,1],[21,7,21,7,6,1],[22,7,22,7,6,1],[23,7,23,7,6,1],[11,16,11,16,6,1],[12,16,12,16,6,1],[13,16,13,16,6,1],[14,16,14,16,6,1],[10,17,10,17,6,1],[11,17,11,17,6,1],[12,17,12,17,6,1],[13,17,13,17,6,1],[14,17,14,17,6,1],[15,17,15,17,6,1],[9,18,9,18,6,1],[10,18,10,18,6,1],[11,18,11,18,6,1],[12,18,12,18,6,1],[13,18,13,18,6,1],[14,18,14,18,6,1],[15,18,15,18,6,1],[16,18,16,18,6,1],[9,19,9,19,6,1],[10,19,10,19,6,1],[11,19,11,19,6,1],[12,19,12,19,6,1],[13,19,13,19,6,1],[14,19,14,19,6,1],[15,19,15,19,6,1],[16,19,16,19,6,1],[10,20,10,20,6,1],[11,20,11,20,6,1],[12,20,12,20,6,1],[13,20,13,20,6,1],[14,20,14,20,6,1],[15,20,15,20,6,1],[11,21,11,21,6,1],[12,21,12,21,6,1],[13,21,13,21,6,1],[14,21,14,21,6,1],[19,26,27,31,0,0],[23,31,24,36,0,0],[18,27,18,27,0,0],[19,27,19,27,0,0],[18,28,18,28,0,0],[19,28,19,28,0,0],[17,27,17,27,0,0],[17,28,17,28,0,0],[16,27,16,27,0,0],[16,28,16,28,0,0],[15,27,15,27,0,0],[15,28,15,28,0,0],[14,27,14,27,0,0],[14,28,14,28,0,0],[13,27,13,27,0,0],[13,28,13,28,0,0],[12,27,12,27,0,0],[12,28,12,28,0,0],[11,27,11,27,0,0],[11,28,11,28,0,0],[10,27,10,27,0,0],[10,28,10,28,0,0],[9,27,9,27,0,0],[9,28,9,28,0,0],[8,27,8,27,0,0],[8,28,8,28,0,0],[7,27,7,27,0,0],[7,28,7,28,0,0],[6,27,6,27,0,0],[6,28,6,28,0,0],[5,27,5,27,0,0],[5,28,5,28,0,0],[5,26,5,26,0,0],[6,26,6,26,0,0],[5,25,5,25,0,0],[6,25,6,25,0,0],[5,24,5,24,0,0],[6,24,6,24,0,0],[5,23,5,23,0,0],[6,23,6,23,0,0],[5,22,5,22,0,0],[6,22,6,22,0,0],[5,21,5,21,0,0],[6,21,6,21,0,0],[5,20,5,20,0,0],[6,20,6,20,0,0],[5,19,5,19,0,0],[6,19,6,19,0,0],[5,18,5,18,0,0],[6,18,6,18,0,0],[5,17,5,17,0,0],[6,17,6,17,0,0],[5,16,5,16,0,0],[6,16,6,16,0,0],[5,15,5,15,0,0],[6,15,6,15,0,0],[5,14,5,14,0,0],[6,14,6,14,0,0],[5,13,5,13,0,0],[6,13,6,13,0,0],[5,12,5,12,0,0],[6,12,6,12,0,0],[5,11,5,11,0,0],[6,11,6,11,0,0],[7,11,7,11,0,0],[7,12,7,12,0,0],[8,11,8,11,0,0],[8,12,8,12,0,0],[7,10,7,10,0,0],[8,10,8,10,0,0],[9,10,9,10,0,0],[9,11,9,11,0,0],[10,10,10,10,0,0],[10,11,10,11,0,0],[11,10,11,10,0,0],[11,11,11,11,0,0],[12,10,12,10,0,0],[12,11,12,11,0,0],[11,9,11,9,0,0],[12,9,12,9,0,0],[13,9,13,9,0,0],[13,10,13,10,0,0],[14,9,14,9,0,0],[14,10,14,10,0,0],[15,9,15,9,0,0],[15,10,15,10,0,0],[16,9,16,9,0,0],[16,10,16,10,0,0],[17,10,17,10,0,0],[16,11,16,11,0,0],[17,11,17,11,0,0],[18,10,18,10,0,0],[18,11,18,11,0,0],[19,10,19,10,0,0],[19,11,19,11,0,0],[20,10,20,10,0,0],[20,11,20,11,0,0],[21,10,21,10,0,0],[21,11,21,11,0,0],[22,11,22,11,0,0],[21,12,21,12,0,0],[22,12,22,12,0,0],[23,11,23,11,0,0],[23,12,23,12,0,0],[24,11,24,11,0,0],[24,12,24,12,0,0],[25,11,25,11,0,0],[25,12,25,12,0,0],[26,11,26,11,0,0],[26,12,26,12,0,0],[27,11,27,11,0,0],[27,12,27,12,0,0],[28,11,28,11,0,0],[28,12,28,12,0,0],[29,11,29,11,0,0],[29,12,29,12,0,0],[28,13,28,13,0,0],[29,13,29,13,0,0],[30,12,30,12,0,0],[30,13,30,13,0,0],[31,12,31,12,0,0],[31,13,31,13,0,0],[32,12,32,12,0,0],[32,13,32,13,0,0],[33,12,33,12,0,0],[33,13,33,13,0,0],[34,12,34,12,0,0],[34,13,34,13,0,0],[33,14,33,14,0,0],[34,14,34,14,0,0],[35,13,35,13,0,0],[35,14,35,14,0,0],[34,15,34,15,0,0],[35,15,35,15,0,0],[34,16,34,16,0,0],[35,16,35,16,0,0],[36,15,36,15,0,0],[36,16,36,16,0,0],[35,17,35,17,0,0],[36,17,36,17,0,0],[37,16,37,16,0,0],[37,17,37,17,0,0],[38,16,38,16,0,0],[38,17,38,17,0,0],[39,16,39,16,0,0],[39,17,39,17,0,0],[38,18,38,18,0,0],[39,18,39,18,0,0],[38,19,38,19,0,0],[39,19,39,19,0,0],[38,20,38,20,0,0],[39,20,39,20,0,0],[38,21,38,21,0,0],[39,21,39,21,0,0],[38,22,38,22,0,0],[39,22,39,22,0,0],[38,23,38,23,0,0],[39,23,39,23,0,0],[38,24,38,24,0,0],[39,24,39,24,0,0],[38,25,38,25,0,0],[39,25,39,25,0,0],[38,26,38,26,0,0],[39,26,39,26,0,0],[38,27,38,27,0,0],[39,27,39,27,0,0],[38,28,38,28,0,0],[39,28,39,28,0,0],[37,27,37,27,0,0],[37,28,37,28,0,0],[36,27,36,27,0,0],[36,28,36,28,0,0],[35,27,35,27,0,0],[35,28,35,28,0,0],[34,27,34,27,0,0],[34,28,34,28,0,0],[33,27,33,27,0,0],[33,28,33,28,0,0],[32,27,32,27,0,0],[32,28,32,28,0,0],[31,27,31,27,0,0],[31,28,31,28,0,0],[30,27,30,27,0,0],[30,28,30,28,0,0],[29,27,29,27,0,0],[29,28,29,28,0,0],[28,27,28,27,0,0],[28,28,28,28,0,0],[27,27,27,27,0,0],[27,28,27,28,0,0],[26,27,26,27,0,0],[26,28,26,28,0,0],[23,26,23,26,0,0],[23,25,23,25,0,0],[23,24,23,24,0,0],[23,23,23,23,0,0],[23,22,23,22,0,0],[23,21,23,21,0,0],[23,20,23,20,0,0],[23,19,23,19,0,0],[23,18,23,18,0,0],[23,17,23,17,0,0],[23,16,23,16,0,0],[23,15,23,15,0,0],[23,14,23,14,0,0],[23,13,23,13,0,0],[40,17,40,17,0,0],[19,10,19,10,7,0],[20,10,20,10,7,0],[19,11,19,11,7,0],[20,11,20,11,7,0],[19,9,19,9,7,0],[20,9,20,9,7,0],[19,8,19,8,7,0],[20,8,20,8,7,0],[19,7,19,7,7,0],[20,7,20,7,7,0],[29,11,29,11,7,0],[30,11,30,11,7,0],[29,12,29,12,7,0],[30,12,30,12,7,0],[29,10,29,10,7,0],[30,10,30,10,7,0],[29,9,29,9,7,0],[30,9,30,9,7,0],[29,8,29,8,7,0],[30,8,30,8,7,0],[29,7,29,7,7,0],[30,7,30,7,7,0],[28,7,31,7,1,1],[30,6,30,6,0,0],[30,5,30,5,0,0],[30,4,30,4,0,0],[30,3,30,3,0,0],[30,2,30,2,0,0],[30,1,30,1,0,0],[29,1,29,1,0,0],[28,1,28,1,0,0],[27,1,27,1,0,0],[26,1,26,1,0,0],[36,13,44,16,3,1]],"spots":[{"id":"pier","kind":"deep","x":20,"y":8,"face":"up"},{"id":"rw","kind":"river","x":12,"y":8,"face":"up"},{"id":"re","kind":"river","x":34,"y":11,"face":"up"},{"id":"pe","kind":"pond","x":8,"y":19,"face":"right"},{"id":"pn","kind":"pond","x":13,"y":22,"face":"up"}],"mine":{"x":36,"y":13,"stand":[40,17]},"camp":{"fire":[23,28],"seats":[[21,30],[25,30],[21,27]]},"lilies":[[11.5,17.5],[14.2,18.6],[12.6,20.4],[15.4,20.1]],"ring":{"side_y0":8,"top_y":2,"top_step":3,"door_gap":2},"scatter":{"y0":1,"density":0.16},"forage_y0":0,"zones":[{"id":"bamboo","box":[2,30,14,34],"look":"bamboo","trees":0,"chop":0,"finds":["nor"]},{"id":"meadow","box":[16,15,21,23],"look":"flowers","trees":0,"chop":0,"finds":["dok"]},{"id":"grove","box":[26,15,35,24],"look":"grove","trees":0.34,"chop":1,"finds":["hed"]}],"ropes":[[28,7,4]],"closed":[[30,3],[10,2],[26,1]]};
+FX0 = RX0 + 8 * 16 + 2, FY0 = 3, FW = FL.w, FH = FL.h;
+FOREST = { kind: 'forest', title: '🌲 ป่าริมหมู่บ้าน', x0: FX0, y0: FY0, w: FW, h: FH, out: [0, 9], door: [FX0 + FL.door, FY0 + FH], entry: [FX0 + FL.door, FY0 + FH - 1] };
+inF = (x, y) => x >= FX0 - 1 && x <= FX0 + FW && y >= FY0 - 1 && y <= FY0 + FH + 1, atF = (x, y) => inF(x, y) ? gAt(x, y) : 1;
+FSPOTS = [], FTREES = [], FCELLS = [], FPIER = [];
+FZ = (lx, ly) => FL.zones.find(z => lx >= z.box[0] && ly >= z.box[1] && lx <= z.box[2] && ly <= z.box[3]) || null;   // zone of a local tile
+// zone decor painted with the ground: thick flowers in the meadow, mushrooms under the grove, tall grass on the river bank
+fdecor = function fdecor(g, x, y) { const lx = x - FX0, ly = y - FY0; if (gAt(x, y) !== 1 || blk(x, y) || lx < 0 || ly < 0 || lx >= FW || ly >= FH) return;
+  const z = FZ(lx, ly), h = hashXY(x + 71, y + 13), X = x * T, Y = y * T;
+  if (z && z.look === 'flowers') { if (h < .8) flower(g, X + 2 + (h * 97 | 0) % 10, Y + 2 + (h * 53 | 0) % 8); if (h < .45) flower(g, X + 9 - (h * 31 | 0) % 6, Y + 9); return; }
+  if (z && z.look === 'grove') { g.fillStyle = 'rgba(20,60,30,.16)'; g.fillRect(X, Y, T, T);
+    if (h < .06) g.drawImage(kt('town', 29), X + 4, Y + 6, 9, 9); return; }   // little mushrooms (Tiny Town, small so they don't look like a find)
+  let wet = false; for (let d = 1; d <= 2 && !wet; d++) for (const [dx, dy] of [[0, -d], [0, d], [-d, 0], [d, 0]]) if (gAt(x + dx, y + dy) === 6) wet = true;
+  if (wet && h < .18) g.drawImage(kt('farm', h < .09 ? 64 : 80), X, Y); }   // bank plants (Tiny Farm)
+// map check (tests and the build): every point must sit inside the map, have its own id, stand on an open tile and be
+// reachable from the entry. o = { x0, y0, w, h, blocked(x, y), entry: [x, y], points: [{ id, x, y }] } → problems (text)
+mapCheck = function mapCheck(o) { const bad = [], seen = new Set([o.entry.join()]), q = [o.entry], ids = new Set();
+  const inside = (x, y) => x >= o.x0 && y >= o.y0 && x < o.x0 + o.w && y < o.y0 + o.h;
+  if (!inside(...o.entry) || o.blocked(...o.entry)) bad.push('entry: blocked or outside');
+  while (q.length) { const [x, y] = q.pop(); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, ny = y + dy, k = nx + ',' + ny;
+    if (!seen.has(k) && inside(nx, ny) && !o.blocked(nx, ny)) { seen.add(k); q.push([nx, ny]); } } }
+  for (const p of o.points) { const at = `${p.id} at ${p.x - o.x0},${p.y - o.y0}`;
+    if (ids.has(p.id)) bad.push('repeated id: ' + p.id); ids.add(p.id);
+    if (!inside(p.x, p.y)) bad.push('outside the map: ' + at); else if (o.blocked(p.x, p.y)) bad.push('stand tile blocked: ' + at); else if (!seen.has(p.x + ',' + p.y)) bad.push('cannot walk there from the entry: ' + at); }
+  return { bad, seen }; }
+{ const sg = (lx, ly, v, b) => { setG(FX0 + lx, FY0 + ly, v); setBlk(FX0 + lx, FY0 + ly, b); }, lg = (lx, ly) => gAt(FX0 + lx, FY0 + ly), lb = (lx, ly) => blk(FX0 + lx, FY0 + ly);
+  rect(-1, -1, FW, FH + 1, (x, y) => sg(x, y, 1, x < 0 || x >= FW || y < FL.top || y >= FH ? 1 : 0));
+  for (const [x0, y0, x1, y1, v, b] of FL.ground) rect(x0, y0, x1, y1, (x, y) => sg(x, y, v, b));   // river, pond, paths, pier, cliff ...
+  // fishing spots: stand here, face the water
+  for (const s of FL.spots) FSPOTS.push({ id: s.id, kind: s.kind, x: FX0 + s.x, y: FY0 + s.y, face: s.face });
+  for (const s of FSPOTS) { if (gAt(s.x, s.y) === 6) setG(s.x, s.y, 0); setBlk(s.x, s.y, 0); }   // a spot on grass stays grass
+  rect(0, 0, FW - 1, FH - 1, (x, y) => { if (lg(x, y) === 7) FPIER.push([FX0 + x, FY0 + y]); });   // boards drawn by groundOver
+  // mine face, camp fire, pier posts, lily pads
+  const MX = (FX0 + FL.mine.x) * T, MY0 = (FY0 + FL.mine.y) * T;
+  add(MY0 + 3 * T + 15, g => { g.fillStyle = O; g.fillRect(MX - 1, MY0 - 1, 9 * T + 2, 4 * T + 2);
+    for (let j = 0; j < 4; j++) for (let i = 0; i < 9; i++) g.drawImage(kt('town', 126), MX + i * T, MY0 + j * T);           // stone wall (Tiny Town)
+    g.fillStyle = '#1b1422'; g.fillRect(MX + 4 * T + 3, MY0 + 2 * T + 3, 2 * T - 6, 2 * T - 3);                          // dark inside the arch
+    [[111, 0, 0], [112, 1, 0], [123, 0, 1], [124, 1, 1]].forEach(([id, i, j]) => g.drawImage(kt('town', id), MX + (4 + i) * T, MY0 + (2 + j) * T)); });   // barred arch: closed
+  setBlk(FX0 + FL.camp.fire[0], FY0 + FL.camp.fire[1], 1);
+  add((FY0 + FL.camp.fire[1]) * T + 14, (g, t) => { const x = (FX0 + FL.camp.fire[0]) * T, y = (FY0 + FL.camp.fire[1]) * T; g.fillStyle = '#77746f'; for (let i = 0; i < 7; i++) { const a = i / 7 * 6.28; g.fillRect(x + 6 + Math.cos(a) * 6, y + 9 + Math.sin(a) * 4, 4, 3); }
+    g.fillStyle = '#7a4a2c'; g.fillRect(x + 2, y + 8, 12, 3); g.fillRect(x + 5, y + 5, 3, 9); });
+  for (const [x, y] of FL.camp.seats) ((x, y) => { setBlk(FX0 + x, FY0 + y, 1); add((FY0 + y) * T + 12, g => g.drawImage(kt('town', 106), (FX0 + x) * T, (FY0 + y) * T)); })(x, y);   // log seats (Tiny Town log)
+  for (const [rx, ry, n] of FL.ropes) for (let i = 0; i < n; i++) fence(FX0 + rx + i, FY0 + ry, i === 0 ? 0 : i === n - 1 ? 2 : 1);   // a fence across a closed way (Maeve, like the village)
+  // bamboo clumps in the bamboo zones (blocking, like trees)
+  for (const z of FL.zones) if (z.look === 'bamboo') rect(z.box[0], z.box[1], z.box[2], z.box[3], (lx, ly) => { const x = FX0 + lx, y = FY0 + ly;
+    // every other row and column (open lanes between, so nothing gets walled in), most of them filled, off the paths
+    if ((lx - z.box[0]) % 2 || (ly - z.box[1]) % 2 || lg(lx, ly) !== 1 || lb(lx, ly) || hashXY(x + 5, y + 9) > .85) return;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (lg(lx + dx, ly + dy) !== 1) return;
+    setBlk(x, y, 1); const h = hashXY(x, y + 3);
+    add(y * T + 14, g => { const bx = x * T, by = y * T + 15; for (let i = 0; i < 4; i++) { const sx = bx + 2 + i * 3 + (i & 1), ht = 26 + ((h * 50 + i * 7) | 0) % 12;
+      g.fillStyle = O; g.fillRect(sx - 1, by - ht - 1, 4, ht + 1); g.fillStyle = i & 1 ? '#7fbf45' : '#5f9f35'; g.fillRect(sx, by - ht, 2, ht);
+      g.fillStyle = '#3f6f25'; for (let k = by - 6; k > by - ht; k -= 7) g.fillRect(sx, k, 2, 1);
+      g.fillStyle = '#8fd65a'; g.fillRect(sx + 2, by - ht + 3 + i, 4, 2); g.fillRect(sx - 4, by - ht + 8, 4, 2); } }, { shadow: [x * T + 8, y * T + 14, 7] }); });
+  // trees: a line round the edge, a few north of the river, then a scatter that keeps paths, banks and spots clear
+  const near = (lx, ly, d, f) => { for (let dy = -d; dy <= d; dy++) for (let dx = -d; dx <= d; dx++) if (f(lx + dx, ly + dy)) return true; return false; };
+  const soft = (lx, ly) => lg(lx, ly) === 1 && !lb(lx, ly);
+  const RG = FL.ring;
+  for (let ly = RG.side_y0; ly < FH; ly += 2) for (const lx of [0, FW - 1]) if (soft(lx, ly)) tree(FX0 + lx, FY0 + ly, hashXY(lx, ly) < .7 ? 'big' : 'mid');
+  for (let lx = 1; lx < FW - 1; lx += 2) if (Math.abs(lx - FL.door) > RG.door_gap && soft(lx, FH - 1)) tree(FX0 + lx, FY0 + FH - 1, hashXY(lx, 99) < .6 ? 'big' : 'mid');
+  for (let lx = 1; lx < FW; lx += RG.top_step) if (soft(lx, RG.top_y)) tree(FX0 + lx, FY0 + RG.top_y, hashXY(lx, RG.top_y) < .5 ? 'big' : 'mid');
+  const spotNear = (lx, ly) => FSPOTS.some(s => Math.abs(s.x - FX0 - lx) <= 1 && Math.abs(s.y - FY0 - ly) <= 1);
+  for (let ly = FL.scatter.y0; ly < FH - 2; ly++) for (let lx = 2; lx < FW - 2; lx++) {
+    const zn = FZ(lx, ly), dens = zn && zn.trees != null ? zn.trees : FL.scatter.density;
+    if (!soft(lx, ly) || !soft(lx, ly + 1) || hashXY(lx + 300, ly) > dens || spotNear(lx, ly)) continue;
+    if (near(lx, ly, 1, (x, y) => lg(x, y) !== 1) || near(lx, ly, 1, (x, y) => lb(x, y) && lg(x, y) === 1)) continue;   // off paths and water, not touching another tree
+    const h = hashXY(lx, ly + 500) * (zn && zn.chop ? .8 : 1); tree(FX0 + lx, FY0 + ly, h < .55 ? 'big' : h < .85 ? 'mid' : 'sap');
+    if (h < .85 && (zn && zn.chop || near(lx, ly, 2, (x, y) => lg(x, y) === 0))) FTREES.push({ x: FX0 + lx, y: FY0 + ly, k: h < .55 ? 'big' : 'mid' }); }
+  // what you can reach from the gate (flood fill; walkable() is not defined yet while the world builds)
+  const { seen } = mapCheck({ x0: FX0, y0: FY0, w: FW, h: FH, blocked: (x, y) => !!blk(x, y), entry: FOREST.entry, points: [] });
+  FTREES.splice(0, FTREES.length, ...FTREES.filter(t => seen.has(t.x + ',' + (t.y + 1))).sort((a, b) => hashXY(a.x, a.y) - hashXY(b.x, b.y)).slice(0, 12));
+  for (const k of seen) { const [x, y] = k.split(',').map(Number), lx = x - FX0, ly = y - FY0;
+    if (lg(lx, ly) === 1 && ly > FL.forage_y0 && ly < FH - 3 && !near(lx, ly, 1, (a, b) => lg(a, b) === 6) && !spotNear(lx, ly) && !FTREES.some(t => t.x === x && t.y + 1 === y)) FCELLS.push([x, y]); } }
+for (const z of FL.zones) if (z.finds.length && !FCELLS.some(([x, y]) => (FZ(x - FX0, y - FY0) || {}).id === z.id)) console.warn('forest: no forage cells in zone', z.id);
+// the gate at the west end of the main road (border tiles x -2, y 8–11): two posts, a beam with leaves
+add(11 * T + 14, g => { const X = -2 * T, f = (a, b, w, h, c) => { g.fillStyle = c; g.fillRect(X + a, b, w, h); };
+  for (const py of [8, 11]) { f(4, py * T - 16, 8, 30, O); f(5, py * T - 15, 6, 28, '#8a5a36'); f(5, py * T - 15, 2, 28, '#a8703f'); }
+  f(2, 8 * T - 22, 12, 4 * T + 2, O); f(3, 8 * T - 21, 10, 4 * T, '#a8703f'); f(3, 8 * T - 21, 10, 2, '#c99a62');
+  for (let i = 0; i < 9; i++) { f(1 + (i % 3) * 4, 8 * T - 20 + i * 7, 5, 4, i % 2 ? '#4f8f3a' : '#5fae4a'); } }, { shadow: [-2 * T + 8, 11 * T + 13, 6] });
 /* ============ ground, painted in chunks the first time they come on screen ============ */
 // One small canvas per 16×16 tiles instead of one canvas for the whole map, so the map can grow (and go into
 // negative tiles) without a giant canvas. Chunks show the village as it was when it loaded, like the one-pass
 // ground did: TILE_V/TILE_B note each tile then, TILE_SEED its random state (same speckles and flowers), LOT_DIRT the lots.
 CHUNK = 16, CHUNK_PX = CHUNK * T, CHUNKS = new Map();
-groundTile = function groundTile(g, x, y, at, bk) { const X = x * T, Y = y * T, v = at(x, y), gr = (x, y) => x < -VM || y < -VM || x >= VC + VM || y >= VR + VM || at(x, y) === 1 || at(x, y) === 6;
+groundTile = function groundTile(g, x, y, at, bk) { const X = x * T, Y = y * T, v = at(x, y), gr = (x, y) => (at === tileV && (x < -VM || y < -VM || x >= VC + VM || y >= VR + VM)) || at(x, y) === 1 || at(x, y) === 6;
   g.fillStyle = '#b07a4a'; g.fillRect(X, Y, T, T);
   for (let k = 0; k < 4; k++) { g.fillStyle = rnd() < .5 ? '#9d6a3f' : '#c08a57'; g.fillRect(X + ri(16), Y + ri(16), 1 + ri(2), 1); }
   if (v === 3) { g.fillStyle = '#c9b48f'; g.fillRect(X, Y, T, T); g.fillStyle = '#b39c76'; g.fillRect(X, Y + 7, T, 1);
@@ -466,7 +550,7 @@ groundTile = function groundTile(g, x, y, at, bk) { const X = x * T, Y = y * T, 
   for (let q = 0; q < 4; q++) { const dx = q & 1 ? 1 : -1, dy = q >> 1 ? 1 : -1, Hh = gr(x, y + dy), V = gr(x + dx, y), D = gr(x + dx, y + dy);
     const k = !Hh && !V ? 'outer' : !Hh ? 'h' : !V ? 'v' : !D ? 'inner' : 'full', [tx, ty] = QPICK[k + q], ox = (q & 1) * 8, oy = (q >> 1) * 8;
     g.drawImage(S.grass, tx * 16 + ox, ty * 16 + oy, 8, 8, X + ox, Y + oy, 8, 8); }
-  if (v === 1 && !bk(x, y)) { if (rnd() < (y > 11 && y < 33 && x > 48 ? .3 : .12)) flower(g, X + 3 + ri(9), Y + 3 + ri(8));
+  if (v === 1 && !bk(x, y)) { if (rnd() < (y > 11 && y < 33 && x > 48 && x < VC ? .3 : .12)) flower(g, X + 3 + ri(9), Y + 3 + ri(8));
     else if (rnd() < .18) { g.fillStyle = '#4f8f3a'; const fx = X + 2 + ri(12), fy = Y + 4 + ri(10); g.fillRect(fx, fy, 1, 2); g.fillRect(fx + 2, fy - 1, 1, 3); } } }
 groundOver = function groundOver(g, bx0, by0, bx1, by1) {   // overlays for the chunk covering pixels bx0..bx1, by0..by1
   // lake + park pond: Tiny Battle 3×3 water tiles
@@ -479,6 +563,16 @@ groundOver = function groundOver(g, bx0, by0, bx1, by1) {   // overlays for the 
     const id = n ? (w ? 18 : e ? 20 : 19) : s ? (w ? 54 : e ? 56 : 55) : w ? 36 : e ? 38
       : !wet(x + 1, y - 1) ? 72 : !wet(x - 1, y - 1) ? 74 : !wet(x + 1, y + 1) ? 92 : !wet(x - 1, y + 1) ? 93 : 37;
     g.drawImage(wt(id), x * T, y * T); }
+  { const wf = (x, y) => !inF(x, y) || gAt(x, y) === 6;   // the forest's river and pond (the river runs on past both edges)
+    for (let y = Math.max(FY0 - 1, Math.floor(by0 / T)); y < Math.min(FY0 + FH + 2, Math.ceil(by1 / T)); y++) for (let x = Math.max(FX0 - 1, Math.floor(bx0 / T)); x < Math.min(FX0 + FW + 1, Math.ceil(bx1 / T)); x++) {
+      if (gAt(x, y) !== 6) continue; const n = !wf(x, y - 1), s = !wf(x, y + 1), w = !wf(x - 1, y), e = !wf(x + 1, y);
+      const id = n ? (w ? 18 : e ? 20 : 19) : s ? (w ? 54 : e ? 56 : 55) : w ? 36 : e ? 38
+        : !wf(x + 1, y - 1) ? 72 : !wf(x - 1, y - 1) ? 74 : !wf(x + 1, y + 1) ? 92 : !wf(x - 1, y + 1) ? 93 : 37;
+      g.drawImage(wt(id), x * T, y * T); }
+    for (const [px, y] of FPIER) { const X = px * T, Y = y * T; if (X >= bx1 || X + T <= bx0 || Y >= by1 || Y + T <= by0) continue;   // pier boards
+      g.fillStyle = '#a8703f'; g.fillRect(X, Y, T, T); g.fillStyle = '#7a4a2c'; for (let k = 0; k < 4; k++) g.fillRect(X, Y + k * 4 + 3, T, 1); g.fillStyle = O; g.fillRect(X, Y, 2, T); g.fillRect(X + 14, Y, 2, T); }
+    for (const [x, y] of FL.lilies) { const X = (FX0 + x) * T, Y = (FY0 + y) * T; if (X < bx0 - 8 || X > bx1 + 8 || Y < by0 - 8 || Y > by1 + 8) continue;
+      g.fillStyle = '#2f7d3a'; g.beginPath(); g.ellipse(X, Y, 5, 3, 0, .5, 6.1); g.lineTo(X, Y); g.fill(); g.fillStyle = '#5fbf5a'; g.beginPath(); g.ellipse(X, Y - 1, 4, 2, 0, .5, 6.1); g.lineTo(X, Y - 1); g.fill(); } }
   for (const [x, y] of [[29.7, 19.8], [31.6, 20.3], [30.4, 21.3], [32.3, 19.6]]) { g.fillStyle = '#2f7d3a'; g.beginPath(); g.ellipse(x * T, y * T, 5, 3, 0, .5, 6.1); g.lineTo(x * T, y * T); g.fill();
     g.fillStyle = '#5fbf5a'; g.beginPath(); g.ellipse(x * T, y * T - 1, 4, 2, 0, .5, 6.1); g.lineTo(x * T, y * T - 1); g.fill(); g.fillStyle = '#ffb3d1'; g.fillRect(x * T - 1, y * T - 3, 3, 2); }
   for (const [x, y] of [[62.4, 17.2], [66.6, 18.1], [63.5, 21.3], [67.2, 21.6], [64.8, 16.4]]) { g.fillStyle = '#2f7d3a'; g.beginPath(); g.ellipse(x * T, y * T, 6, 4, 0, .5, 6.1); g.lineTo(x * T, y * T); g.fill();
@@ -506,6 +600,7 @@ chunkAt = function chunkAt(cx, cy) { const k = cx + ',' + cy; let c = CHUNKS.get
   c = mk(CHUNK_PX, CHUNK_PX); const g = c.getContext('2d'), keep = RS, X0 = cx * CHUNK, Y0 = cy * CHUNK; g.translate(-X0 * T, -Y0 * T);
   g.fillStyle = '#1b1422'; g.fillRect(X0 * T, Y0 * T, CHUNK_PX, CHUNK_PX);
   for (let y = Math.max(Y0, -VM); y < Math.min(Y0 + CHUNK, VR + VM); y++) for (let x = Math.max(X0, -VM); x < Math.min(X0 + CHUNK, VC + VM); x++) { RS = TILE_SEED[gi(x, y)]; groundTile(g, x, y, tileV, tileB); }
+  for (let y = Math.max(Y0, FY0 - 1); y < Math.min(Y0 + CHUNK, FY0 + FH + 2); y++) for (let x = Math.max(X0, FX0 - 1); x < Math.min(X0 + CHUNK, FX0 + FW + 1); x++) { RS = 1 + Math.floor(hashXY(x, y) * 2147483645); groundTile(g, x, y, atF, blk); fdecor(g, x, y); }
   RS = keep; groundOver(g, X0 * T, Y0 * T, X0 * T + CHUNK_PX, Y0 * T + CHUNK_PX); CHUNKS.set(k, c); return c; }
 // draw the ground under rect (x, y, w, h), then paint ahead one not-yet-painted chunk from the ring one chunk
 // around it (inside scene rect sr), so walking on finds its ground ready and a visit paints only what it sees
@@ -514,6 +609,26 @@ drawGround = function drawGround(g, x, y, w, h, sr) { const each = (x, y, w, h, 
   if (!sr) return; const ax = Math.max(sr.x, x - CHUNK_PX), ay = Math.max(sr.y, y - CHUNK_PX);
   each(ax, ay, Math.min(sr.x + sr.w, x + w + CHUNK_PX) - ax, Math.min(sr.y + sr.h, y + h + CHUNK_PX) - ay, (cx, cy) => !CHUNKS.has(cx + ',' + cy) && chunkAt(cx, cy)); }
 
+  // ---- what you can tap (TAPS): scene (null = village), box in world px, the hit useHit() acts on; z = front-most wins ----
+  TAPS = [];
+  const tapOn = (sc, x0, y0, x1, y1, hit, z = y1) => TAPS.push({ sc, x0, y0, x1, y1, z, hit }),
+    tileTap = (sc, x, y, up, hit) => tapOn(sc, x * T, y * T - up, (x + 1) * T, (y + 1) * T, hit);
+  // village
+  tapOn(null, -3 * T, 7 * T - 8, -T, 12 * T, { fgate: 1 });                                     // the forest gate arch
+  tapOn(null, TOWER.x * T, 0, (TOWER.x + TOWER.w) * T, 7 * T + 4, { tower: 1 });                 // the office tower
+  tileTap(null, BOARD[0], BOARD[1], 12, { board: 1 });                                          // the notice board
+  for (const B of BUILDINGS) tapOn(null, B.x * T, B.y * T - 8, (B.x + B.w) * T, (B.y + B.h) * T, { enter: B.room });   // houses with a room
+  tapOn(null, 36 * T, 35.3 * T, 39.5 * T, 39 * T, { shop: 1 });                                  // seed shop
+  tapOn(null, 40 * T, 36.4 * T, 43 * T, 39 * T, { orders: 1 });                                  // order board
+  tapOn(null, 35 * T, 39.2 * T, 36 * T, 41 * T, { chest: 1 });                                   // farm chest
+  // arcade hall: cabinets, trophy, gacha, party door, game list
+  for (const r of ROOMS) if (r.mach) { for (const M of r.mach) tileTap(r, M.x, M.y, 13, { mach: M });
+    tileTap(r, ...r.board, 13, { arank: 1 }); tileTap(r, ...r.gacha, 13, { gacha: 1 }); tileTap(r, ...r.party, 13, { party: 1 }); tileTap(r, ...r.alist, 13, { alist: 1 }); }
+  // forest: the way out, shake/chop trees (trunk + crown), fishing spots, the mine mouth
+  tapOn(FOREST, (FOREST.door[0] - 1) * T, (FOREST.door[1] - 1) * T, (FOREST.door[0] + 3) * T, (FOREST.door[1] + 1) * T, { fgate: 1 });
+  FTREES.forEach((t, i) => tapOn(FOREST, t.x * T - 6, (t.y - 2) * T, (t.x + 1) * T + 6, (t.y + 1) * T, { ftree: i + 1 }, t.y * T + 14));
+  FSPOTS.forEach(s => tileTap(FOREST, s.x, s.y, 0, { fspot: s.id }));
+  tapOn(FOREST, (FX0 + FL.mine.x + 4) * T, (FY0 + FL.mine.y + 2) * T, (FX0 + FL.mine.x + 6) * T, (FY0 + FL.mine.y + 4) * T, { fmine: 1 });
 }
 buildWorld();
 
@@ -539,7 +654,7 @@ function travel(P, cell, after) { P.after = null;
   go(P, cell); P.after = after || null; }
 // ---- rides: bought once, ridden outdoors only (rooms are walk-only), speed boost on clicks and arrow keys ----
 const RIDES = { walk: ['🚶 เดิน', 0, 1, 'เดินได้ทุกที่ ในบ้านก็เดิน'], bike: ['🚲 จักรยาน', 3000, 1.6, 'เร็วขึ้น 60% · ไม่มีค่าน้ำมัน'], scoot: ['🛵 สกู๊ตเตอร์', 9000, 2.3, 'เร็วขึ้น 130% · ไปไร่ชุมชนแป๊บเดียว'] };
-const riding = P => P === me && F.ride !== 'walk' && !sceneOf(cellOf(me)) ? F.ride : '';
+const riding = P => P === me && F.ride !== 'walk' && (s => !s || s.kind === 'forest')(sceneOf(cellOf(me))) ? F.ride : '';
 const rideMul = () => RIDES[riding(me)]?.[2] || 1;
 // pixel-art vehicles drawn once to small canvases: side view (flipped for left) and a narrow front/back view
 const rideMk = (M, Sd) => { const mk = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); f((x, y, a, b, col) => { g.fillStyle = col; g.fillRect(x, y, a, b); }); return c; };
@@ -610,7 +725,7 @@ function setHour(h, fromSlider) { hour = h; tmEl.textContent = hhmm(Math.floor(h
 hourIn.oninput = () => { real = false; realB.classList.remove('on'); setHour(+hourIn.value, true); };
 realB.onclick = () => { real = true; realB.classList.add('on'); setHour(thaiNow()); };
 setInterval(() => { if (real) setHour(thaiNow()); }, 1000);
-function tint(h, inside) { const night = h < 6 || h >= 18.75; if (inside) return night ? ['#3e4f9a', .28] : null;
+function tint(h, inside) { inside = inside && !(scene && scene.kind === 'forest'); const night = h < 6 || h >= 18.75; if (inside) return night ? ['#3e4f9a', .28] : null;
   if (h < 6) return ['#3e4f9a', .55]; if (h < 7.5) return ['#ffcf9e', .25]; if (h < 9) return ['#ffe2bf', .1]; if (h < 16) return null;
   if (h < 17.5) return ['#ffc27a', .16]; if (h < 18.75) return ['#c58bd6', .3]; return ['#3e4f9a', .55]; }
 
@@ -678,8 +793,8 @@ const sceneRect = s => s && s.kind === 'arcade' ? { x: s.x0 * T - 4, y: s.y0 * T
 let outSC = null;
 function enterScene(s) {
   if (s && !scene) outSC = SC;
-  SC = s ? Math.max(2, Math.min(6, Math.floor(s.kind === 'arcade' ? Math.min(VW() / (s.w * T + 8), (VH() - 24) / ((s.h + 1) * T + 8)) : Math.min(VW() / ((s.w + 3) * T), (VH() - 120) / ((s.h + 3) * T))))) : (outSC || SC); resize();
-  scene = s; cam.free = false; cam.x = me.px; cam.y = me.py; whereEl.textContent = s ? s.title : 'หมู่บ้าน'; exitB.style.display = s ? 'block' : 'none';
+  SC = s && s.kind === 'forest' ? (outSC || SC) : s ? Math.max(2, Math.min(6, Math.floor(s.kind === 'arcade' ? Math.min(VW() / (s.w * T + 8), (VH() - 24) / ((s.h + 1) * T + 8)) : Math.min(VW() / ((s.w + 3) * T), (VH() - 120) / ((s.h + 3) * T))))) : (outSC || SC); resize();
+  scene = s; cam.free = false; cam.x = me.px; cam.y = me.py; whereEl.textContent = s ? s.title : 'หมู่บ้าน'; exitB.style.display = s ? 'block' : 'none'; exitB.textContent = s && s.kind === 'forest' ? '🏘️ กลับหมู่บ้าน' : '🚪 ออกไปข้างนอก';
   fade.style.transition = 'none'; fade.style.opacity = '1'; requestAnimationFrame(() => { fade.style.transition = 'opacity .35s'; fade.style.opacity = '0'; }); closeCard(); }
 function frame(now, fixed) {
   if (!fixed && !H.visible()) { frame.last = now; return; }
@@ -1094,10 +1209,12 @@ function bagCard() { openN = null; card.dataset.k = 'bag'; card.anchor = null;
   const x = bagPick >= 0 && BAG[bagPick];
   card.innerHTML = `<h3>🎒 กระเป๋า</h3><p class="sub">แปลงผักไม่ต้องถือของ แตะแปลงได้เลย · แตะของเพื่อหยิบ แล้วแตะช่องอื่นเพื่อย้าย/สลับ</p>
     <div class="grid6 bag">${BAG.map((_, i) => slotHTML(BAG, i, 'b', i === bagPick)).join('')}</div>
+    ${H.bagExtra ? H.bagExtra() : ''}
     <div class="info">${x ? `<b>${itemName(x.id)}${x.n > 1 ? ' ×' + x.n : ''}</b><br>${itemInfo(x.id)}` : 'แตะของเพื่อดูว่าใช้ทำอะไร'}</div>
     <div class="row"><button data-a="x">ปิด</button></div>`;
   cardShow();
   card.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.a === 'x') { bagPick = -1; return closeCard(); }
+    if (b.dataset.a === 'fxbag') { bagPick = -1; closeCard(); return H.fxBag && H.fxBag(); }
     if (b.dataset.a === 'hot') { const j = BAG.findIndex((y, i) => i < HOT && !y); const to = j >= 0 ? j : F.sel; [BAG[to], BAG[bagPick]] = [BAG[bagPick], BAG[to]]; F.sel = to; bagPick = -1; }
     else if (b.dataset.k === 'b') { const i = +b.dataset.i;
       if (bagPick < 0) { if (BAG[i]) bagPick = i; }
@@ -1177,23 +1294,20 @@ function toggleRide() { const owned = Object.keys(F.rides).filter(k => k !== 'wa
 /* ============ input ============ */
 function pick(wx, wy) {
   for (const N of NPCS) if (sceneOf(cellOf(N.P)) === scene && Math.abs(N.P.px - wx) < 10 && wy > N.P.py - 30 && wy < N.P.py + 4) return { npc: N };
-  if (scene && scene.mach) { const cx = Math.floor(wx / T), on = (c, r) => cx === c && wy >= r * T - 13 && wy < (r + 1) * T;
-    const M = scene.mach.find(m => on(m.x, m.y)); if (M) return { mach: M }; if (on(...scene.board)) return { arank: 1 };
-    if (on(...scene.gacha)) return { gacha: 1 }; if (on(...scene.party)) return { party: 1 }; if (on(...scene.alist)) return { alist: 1 }; }
+  let best = null; for (const A of TAPS) if (A.sc === scene && wx >= A.x0 && wx < A.x1 && wy >= A.y0 && wy < A.y1 && (!best || A.z > best.z)) best = A;   // front-most
+  if (best) return best.hit;
   if (scene) return null;
-  if (wx >= TOWER.x * T && wx < (TOWER.x + TOWER.w) * T && wy > 0 && wy < 7 * T + 4) return { tower: 1 };
-  if (Math.floor(wx / T) === BOARD[0] && wy > BOARD[1] * T - 12 && wy < (BOARD[1] + 1) * T) return { board: 1 };
-  for (const B of BUILDINGS) if (wx >= B.x * T && wx < (B.x + B.w) * T && wy >= B.y * T - 8 && wy < (B.y + B.h) * T) return { enter: B.room };
   const pcx = Math.floor(wx / T), pcy = Math.floor(wy / T), pl = PLOTS.find(q => q.x === pcx && q.y === pcy); if (pl) return { plot: pl };
-  if (wx >= 36 * T && wx < 39.5 * T && wy >= 35.3 * T && wy < 39 * T) return { shop: 1 };
-  if (wx >= 40 * T && wx < 43 * T && wy >= 36.4 * T && wy < 39 * T) return { orders: 1 };
-  if (wx >= 35 * T && wx < 36 * T && wy >= 39.2 * T && wy < 41 * T) return { chest: 1 };
   for (const L of LOTS) { const cx = (L.x + 2) * T + 8, by = (L.y + 3) * T + 2;
     if (L.room && Math.abs(cx - wx) < 34 && wy < by && wy > by - (isBig(L) ? 126 : 88)) return { lot: L };
     if (wx >= L.x * T && wx < (L.x + 11) * T && wy >= L.y * T && wy < (L.y + 3) * T) return { lot: L }; }
   return null; }
 const worldAt = e => { const b = cv.getBoundingClientRect(); return [(e.clientX - b.left) / SC + view.ox, (e.clientY - b.top) / SC + view.oy]; };
 function useHit(hit) {
+  if (hit?.fgate) return (H.forestGate && H.forestGate(), true);
+  if (hit?.ftree) return (H.forestTree && H.forestTree(hit.ftree - 1), true);
+  if (hit?.fspot) return !!(H.forestSpot && H.forestSpot(hit.fspot));   // locked spot: just walk there
+  if (hit?.fmine) return (H.forestMine && H.forestMine(), true);
   if (hit?.tower) return (H.tower(), true);
   if (hit?.board) return (H.board(), true);
   if (hit?.mach) return (playAt(hit.mach), true);
@@ -1231,7 +1345,7 @@ cv.addEventListener('pointerup', e => { const d = drag; drag = null; if (!d || d
 cv.addEventListener('pointercancel', () => { drag = null; });
 cv.addEventListener('pointerleave', () => { cam.ex = cam.ey = 0; });
 camB.onclick = () => camHome();
-cv.addEventListener('pointermove', e => { const [wx, wy] = worldAt(e), h = pick(wx, wy); hoverP = e.pointerType === 'mouse' ? h?.plot || null : null; cv.style.cursor = CUR[h?.npc ? 'talk' : h?.enter ? 'door' : h?.mach || h?.arank || h?.alist || h?.gacha || h?.party || h?.lot || h?.plot || h?.shop || h?.orders || h?.chest ? 'hand' : 'arrow']; });
+cv.addEventListener('pointermove', e => { const [wx, wy] = worldAt(e), h = pick(wx, wy); hoverP = e.pointerType === 'mouse' ? h?.plot || null : null; cv.style.cursor = CUR[h?.npc ? 'talk' : h?.enter || h?.fgate || h?.party ? 'door' : h ? 'hand' : 'arrow']; });
 cv.addEventListener('pointerleave', () => { hoverP = null; });
 cv.style.cursor = CUR.arrow;
 exitB.onclick = () => { if (scene) { place(me, scene.out); me.dir = 'down'; } };
@@ -1268,7 +1382,8 @@ if (window.__TEST__) window.__cb = { DAY_MS, gameDay, thaiNow, tick: n => { for 
 try { const z = +localStorage.getItem('vilZoom'); if (!scene && z >= minSC() && z <= 5) { SC = z; resize(); } } catch (e) {}
 const actB = SR.getElementById('act');
 const ACT_TH = { npc: ['💬', 'คุย'], mach: ['🕹️', 'เล่น'], gacha: ['🎰', 'กาชา'], party: ['🎉', 'ปาร์ตี้'], alist: ['📋', 'รายชื่อเกม'], arank: ['🏆', 'อันดับ'], plot: ['🌱', ''],
-  enter: ['🚪', 'เข้า'], shop: ['🛒', 'ร้าน'], orders: ['📋', 'ออเดอร์'], chest: ['📦', 'กล่อง'], board: ['📌', 'บอร์ด'], tower: ['🏢', 'ตึก'], lot: ['🏠', 'บ้าน'] };
+  enter: ['🚪', 'เข้า'], shop: ['🛒', 'ร้าน'], orders: ['📋', 'ออเดอร์'], chest: ['📦', 'กล่อง'], board: ['📌', 'บอร์ด'], tower: ['🏢', 'ตึก'], lot: ['🏠', 'บ้าน'],
+  fgate: ['🚪', 'ประตู'], ftree: ['🌳', 'ต้นไม้'], fspot: ['🎣', 'ตกปลา'], fmine: ['⛏️', 'เหมือง'] };
 const ACT_ORDER = Object.keys(ACT_TH);
 function nearAct() {
   const [cx, cy] = cellOf(me), [fx, fy] = { right: [1, 0], left: [-1, 0], up: [0, -1], down: [0, 1] }[me.dir] || [0, 1], here = sceneOf(cellOf(me));
@@ -1296,7 +1411,7 @@ actB.onclick = e => { e.stopPropagation(); if (actH) useHit(actH); };
 function relots() { const keep = {}; for (const p of PLOTS) if (!p.home) keep[p.x + ',' + p.y] = { o: p.o, by: p.by, bn: p.bn, c: p.c, t: p.t, w: p.w, fw: p.fw, rt: p.rt };
   const was = scene; buildWorld(); PLOT_AT = null;
   for (const p of PLOTS) Object.assign(p, keep[p.x + ',' + p.y] || {});
-  if (was) { const s2 = ROOMS.find(r => r.slot === was.slot) || null; scene = s2;
+  if (was) { const s2 = was.kind === 'forest' ? FOREST : ROOMS.find(r => r.slot === was.slot) || null; scene = s2;
     if (!s2) { place(me, was.out); scene = null; enterScene(null); } else if (!walkable(...cellOf(me))) place(me, s2.entry); }
   else if (!walkable(...cellOf(me))) { const c = near(...cellOf(me)); if (c) place(me, c); } }
 // 🕹️ arcade: walk up to a machine (from anywhere in the village), face it, then the live game starts that mini game
@@ -1325,7 +1440,29 @@ return { me, held, C, R,
   hasRoom: id => !!(LOTS.find(l => l.id === id) || {}).room,
   lotTop: id => { const L = LOTS.find(l => l.id === id); return !L ? 0 : hasHouse(L) && !(L.stage === 2 && L.building) ? (L.y + 3) * T - (isBig(L) ? 130 : 98) : (L.y + 1) * T - 4; },
   fx: { burst: (x, y, n, o) => fxBurst(x, y, n, o), add: o => fxAdd(o), ring: (x, y, c) => fxRing(x, y, c) }, get SC() { return SC; }, NPCS, F, BAG, PLOTS: () => PLOTS, rideCard, friendsCard, hud,
-  get LIVE() { return LIVE && LIVEO; }, doAct, giveOrder, tagRects: () => TAGR };
+  get LIVE() { return LIVE && LIVEO; }, doAct, giveOrder, tagRects: () => TAGR,
+  // 🌲 the forest scene (skills phase 2): village.js opens the gate, places forage, runs fishing and tree shaking
+  forest: { get room() { return FOREST; }, get spots() { return FSPOTS; }, get trees() { return FTREES; }, get cells() { return FCELLS; }, gate: [-2, 9],
+    here: () => !!scene && scene.kind === 'forest', enter() { closeCard(); warp(FOREST.entry); me.dir = 'up'; }, leave() { if (scene && scene.kind === 'forest') { closeCard(); warp(FOREST.out); me.dir = 'right'; } },
+    tapTile: (x, y) => useHit(pick((x + .5) * T, (y + .5) * T)),   // tests: tap a world tile like a finger would
+    // tests: every tappable thing (scene, kind, box) and the ones another thing's box hides at their centre
+    taps: () => TAPS.map(A => ({ sc: A.sc ? A.sc.kind || A.sc.key || 'room' : 'village', k: Object.keys(A.hit)[0], box: [A.x0, A.y0, A.x1, A.y1].map(v => Math.round(v)) })),
+    tapHidden: () => TAPS.filter(A => { const cx = (A.x0 + A.x1) / 2, cy = (A.y0 + A.y1) / 2;
+      return TAPS.some(B => B !== A && B.sc === A.sc && B.z > A.z && cx >= B.x0 && cx < B.x1 && cy >= B.y0 && cy < B.y1); }).map(A => Object.keys(A.hit)[0] + ' @' + Math.floor(A.x0 / T) + ',' + Math.floor(A.y0 / T))
+      .concat(PLOTS.filter(p => TAPS.some(B => !B.sc && (p.x + .5) * T >= B.x0 && (p.x + .5) * T < B.x1 && (p.y + .5) * T >= B.y0 && (p.y + .5) * T < B.y1)).map(p => 'plot @' + p.x + ',' + p.y)),
+    findsAt(x, y) { const z = FZ(x - FX0, y - FY0); return z && z.finds.length ? z.finds : null; },
+    zoneAt: (x, y) => (FZ(x - FX0, y - FY0) || {}).id || '',
+    closedReach() { const { seen } = mapCheck({ x0: FX0, y0: FY0, w: FW, h: FH, blocked: (x, y) => !!blk(x, y), entry: FOREST.entry, points: [] });
+      return FL.closed.filter(([x, y]) => seen.has((FX0 + x) + ',' + (FY0 + y))); },
+    get mine() { return { x: FX0 + FL.mine.x + 4.5, y: FY0 + FL.mine.y, stand: [FX0 + FL.mine.stand[0], FY0 + FL.mine.stand[1]] }; },
+    points: () => [...FSPOTS.map(s => ({ id: 'spot ' + s.id, x: s.x, y: s.y })), ...FTREES.map((t, i) => ({ id: 'tree ' + i, x: t.x, y: t.y + 1 })),
+      { id: 'mine', x: FX0 + FL.mine.stand[0], y: FY0 + FL.mine.stand[1] }, { id: 'door', x: FOREST.entry[0], y: FOREST.entry[1] }],
+    check() { return mapCheck({ x0: FX0, y0: FY0, w: FW, h: FH, blocked: (x, y) => !!blk(x, y), entry: FOREST.entry, points: this.points() }).bad; },
+    // a check on made-up data (tests): rows of text, '#' blocked; points [{ id, x, y }]
+    checkGrid(rows, entry, points) { return mapCheck({ x0: 0, y0: 0, w: rows[0].length, h: rows.length, blocked: (x, y) => rows[y][x] === '#', entry, points }).bad; },
+    dump() { const R = f => { const o = []; for (let y = FY0 - 1; y <= FY0 + FH + 1; y++) { let r = ''; for (let x = FX0 - 1; x <= FX0 + FW; x++) r += String(f(x, y) ?? '-'); o.push(r); } return o; };   // tests: the forest's grid as text
+      return { g: R(gAt), b: R(blk), spots: FSPOTS, trees: FTREES, cells: FCELLS }; },
+    walk(c, cb) { closeCard(); me.after = null; travel(me, c, cb || null); }, face(d) { me.dir = d; }, say: (t, ms) => say(me, t, ms || 1200, true) } };
 })();
   }
 };

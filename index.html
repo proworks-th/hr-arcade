@@ -296,6 +296,8 @@ body:has(#hub.vil-on.vil-named:not([hidden])) header.top{display:none}body:has(#
 .vn-row{display:flex;gap:5px;align-items:center}
 .vn-row>button{height:44px;min-width:44px;padding:0 8px;border:2px solid #3a2a20;border-radius:12px;background:rgba(255,250,243,.93);box-shadow:0 3px 0 #3a2a2066;font-size:17px;display:flex;align-items:center;gap:4px;white-space:nowrap}
 .vn-sep{width:2px;align-self:stretch;margin:4px 2px;background:#3a2a2040;border-radius:2px}.vn-row .bl{font-size:12px;font-weight:700}.vn-row>button:not(.vn-sw) .bl{display:none}.vn-sw{background:#fff3c4!important}
+.px-ic{display:inline-block;vertical-align:-4px;image-rendering:pixelated;flex:none}.fx-fish .px-ic{margin:0 2px}.px-ic.sil{filter:brightness(0);opacity:.28}.fx-bag .px-ic{vertical-align:-5px;margin-right:2px}
+.fx-book{display:grid;gap:4px;margin:6px 0}.fx-fish{display:flex;gap:8px;align-items:center;padding:4px 8px;border:2px solid #3a2a20;border-radius:8px;background:#fff}.fx-fish b{font-size:22px;width:28px;text-align:center}.fx-fish small{display:block;font-size:11px;opacity:.75}.fx-fish.no{opacity:.6;background:#f3f3f3}.fx-bag{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.fx-bag span{border:2px solid #3a2a20;border-radius:9px;padding:2px 8px;background:#fff;font-size:13px;font-weight:600}.fx-pull{touch-action:manipulation}.fx-pull.fx-bite{background:#ffd23f!important;color:#3a2a20!important;animation:fxBite .22s infinite alternate}@keyframes fxBite{to{transform:scale(1.04)}}
 .vn-row .vn-dot::after,.vn-more.vn-dot::after{content:'';position:absolute;right:-3px;top:-3px;width:10px;height:10px;border-radius:50%;background:#ff5c5c;border:2px solid #fff}
 .vn-row .farm-n{position:absolute;right:-6px;top:-6px;font-style:normal;font-size:10px;background:#ff5c5c;color:#fff;border-radius:9px;padding:0 4px}.vn-row .farm-n[hidden]{display:none}
 .vn-more{display:none;width:44px;height:44px;border:2px solid #3a2a20;border-radius:12px;background:rgba(255,250,243,.93);box-shadow:0 3px 0 #3a2a2066;font-size:16px;padding:0}
@@ -829,14 +831,16 @@ html.touch #hub .vil-bar{flex-wrap:wrap;white-space:normal;overflow:visible}html
 <script src="desk.js?v=14"></script>
 <script src="season-art.js?v=5"></script>
 <script src="office.js?v=36"></script>
-<script src="skills.js?v=3"></script>
-<script src="profile.js?v=3"></script>
+<script src="skills.js?v=5"></script>
+<script src="profile.js?v=4"></script>
 <script src="wardrobe.js?v=9"></script>
 <script src="gacha.js?v=4"></script>
 <script src="hubroom.js?v=12"></script>
 <script src="tower.js?v=12"></script>
-<script src="village-world.js?v=37"></script>
-<script src="village.js?v=58"></script>
+<script src="village-world.js?v=45"></script>
+<script src="icons.js?v=2"></script>
+<script src="forest.js?v=10"></script>
+<script src="village.js?v=64"></script>
 <script src="farm.js?v=15"></script>
 <script src="cloud.js?v=12"></script>
 <script src="news.js?v=25"></script>
@@ -886,7 +890,7 @@ $('#muteBtn').onclick=()=>{muted=!muted;store.set('muted',muted);renderMute()};
 
 /* ---------- online services (online.js, Firebase): ranking, presence, feed ---------- */
 let onlineMod=null;
-const loadRank=()=>onlineMod||(onlineMod=import('./online.js?v=39'));
+const loadRank=()=>onlineMod||(onlineMod=import('./online.js?v=41'));
 const loadOnline=loadRank;
 const PIX_AVAS=['p_office','p_woffice','p_whealth','p_tech','p_cat','p_dog'];
 const myAva=()=>{const a=store.get('partyAva','p_office');return PIX_AVAS.includes(a)?a:'p_office'};

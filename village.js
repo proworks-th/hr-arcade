@@ -518,6 +518,7 @@ const Village = (() => {
     if (id === 'farm') { if (W) { W.travel([28, 36]); send(); } else toast('🌾 ไร่ชุมชนอยู่ทางทิศใต้ของหมู่บ้าน'); return; }
     if (id === 'pet') { if (!myPet()) { toast('ยังไม่มีสัตว์เลี้ยง · รับเลี้ยงได้ที่การ์ด 🐾'); } act('pet'); return; }
     if (id === 'combat') { Village.arcade('dungeon'); return; }
+    if ((id === 'forage' || id === 'fish') && typeof Forest !== 'undefined') { if (W && W.forest && W.forest.here()) toast('🌲 อยู่ในป่าแล้ว'); else Forest.tap({ fx: 'gate' }); return; }
   }
   function renderBar() {
     if (!barEl) return; const ph = typeof Phone !== 'undefined' && Phone.touch;
@@ -1276,6 +1277,7 @@ const Village = (() => {
     if (cardL === BOARDC) { cardEl.innerHTML = X + boardCard(); cardEl.hidden = false; return; }
     if (cardL === ARCC) { cardEl.innerHTML = X + arcListCard(); cardEl.hidden = false; return; }
     if (cardL === LOYC) { if (loyTyping()) return; cardEl.innerHTML = X + loyCard(); cardEl.hidden = false; return; }
+    if (cardL.fx) { const h = typeof Forest !== 'undefined' ? Forest.card(cardL) : ''; if (!h) return closeCard(); cardEl.innerHTML = X + h; cardEl.hidden = false; return; }   // 🌲 forest.js
     if (cardL.loyX) { const h = loyXCard(cardL); if (!h) return closeCard(); cardEl.innerHTML = X + h; cardEl.hidden = false; return; }
     if (cardL.loyK) { const k = loyK[cardL.loyK]; if (!k) return closeCard(); cardEl.innerHTML = X + loyKCard(k); cardEl.hidden = false; return; }
     if (cardL.npc != null) { cardEl.innerHTML = X + npcCard(cardL.npc); cardEl.hidden = false; return; }
@@ -1317,6 +1319,8 @@ const Village = (() => {
   function cardAct(a, b) {
     if (a === 'close') return closeCard();
     if (a.startsWith('loy')) return loyAct(a, b);
+    if (a === 'fxPull') return;   // forest.js pulls on pointerdown (timing)
+    if (a.startsWith('fx')) return typeof Forest !== 'undefined' && Forest.act(a, b);
     if (a === 'adopt') return adopt(); if (a === 'feed') return feedPet(b && b.dataset.k); if (a === 'rename') return renamePet(); if (a === 'coat') return dyePet(b && b.dataset.k); if (a === 'dye') return dyePet(b && b.dataset.k, true);
     if (a === 'coatx') { petPick = petTyPick = ''; return petCard(); }
     if (a === 'pty') { petTyPick = b.dataset.k; petPick = ''; if (!(petBook(Prog.get()))[petTyPick]) adoptPick.y = petTyPick; return petCard(); }
@@ -1348,12 +1352,14 @@ const Village = (() => {
     const vw = cv.width / S(), vh = cv.height / S(), cl = (v, lo, hi) => hi < lo ? (lo + hi) / 2 : Math.max(lo, Math.min(hi, v));
     return { x: cl((me.x + .5) * T - vw / 2, 0, C * T - vw), y: cl((me.y + .5) * T - vh / 2, 0, R * T - vh) };
   }
+  const icW = (o, fs) => o.ic && typeof Icon !== 'undefined' && Icon.ready() && Icon.has(o.ic) ? Math.round(fs * 1.5) + 3 * dpr : 0;   // pixel icon slot (forest signs)
   function pill(x, y, text, o = {}) {
     const fs = (o.fs || 12) * dpr; ctx.font = `600 ${fs}px "IBM Plex Sans Thai", sans-serif`;
-    const w = ctx.measureText(text).width + 14 * dpr, h = fs + 9 * dpr, l = x - w / 2, tp = y - h;
+    const ic = icW(o, fs), w = ctx.measureText(text).width + 14 * dpr + ic, h = fs + 9 * dpr, l = o.keep ? Math.max(6 * dpr, Math.min(cv.width - w - 6 * dpr, x - w / 2)) : x - w / 2, tp = y - h;   // keep: stay on screen (edge signs)
     ctx.fillStyle = o.bg || '#fff'; ctx.strokeStyle = o.line || '#3a2a20'; ctx.lineWidth = 2 * dpr;
     ctx.beginPath(); ctx.roundRect(l, tp, w, h, 7 * dpr); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#3a2a20'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(text, l + w / 2, tp + h / 2 + dpr);
+    ctx.fillStyle = '#3a2a20'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(text, l + (w + ic) / 2, tp + h / 2 + dpr);
+    if (ic) Icon.draw(ctx, o.ic, l + 7 * dpr + (ic - 3 * dpr) / 2, tp + h / 2, ic - 3 * dpr);   // pixel icon before the text
     if (o.hit) hits.push({ l, t: tp, w, h, hit: o.hit }); return { l, t: tp, w, h };
   }
   function drawMe() {
@@ -1386,7 +1392,7 @@ const Village = (() => {
   function drawTags() {                           // lowest on screen last; nudge a tag up if it would cover one already drawn
     // the engine's DOM name tags (people) count as already drawn, so canvas pills step around them too
     const done = W && W.tagRects && ctx === ovx ? W.tagRects().map(r => [r[0] * dpr, r[1] * dpr, r[2] * dpr]) : []; tags.sort((a, b) => a[1] - b[1]);
-    for (const [x0, y0, txt, o] of tags) { ctx.font = `600 ${o.fs * dpr}px "IBM Plex Sans Thai", sans-serif`; const w = ctx.measureText(txt).width + 16 * dpr, h = (o.fs + 9) * dpr; let y = y0;
+    for (const [x0, y0, txt, o] of tags) { ctx.font = `600 ${o.fs * dpr}px "IBM Plex Sans Thai", sans-serif`; const w = ctx.measureText(txt).width + 16 * dpr + icW(o, o.fs * dpr), h = (o.fs + 9) * dpr; let y = y0;
       const x = Math.max(w / 2 + 2 * dpr, Math.min(ctx.canvas.width - w / 2 - 2 * dpr, x0));   // never half off the edge of the map
       for (let k = 0; k < 4; k++) { const hit = done.find(r => Math.abs(r[0] - x) < (r[2] + w) / 2 && Math.abs(r[1] - y) < h); if (!hit) break; y = hit[1] - h - 2 * dpr; }
       done.push([x, y, w]); pill(x, y, txt, o); }
@@ -1469,6 +1475,7 @@ const Village = (() => {
     if (g && g.party && W) { W.arcade.to('party', partyIn); return; }
     if (g === 'board') { goTo(nearestWalk(BOARD[0], BOARD[1] + 1)); openCard(BOARDC); return; }
     if (g === LOYC) return loyOpen();
+    if (g && g.fx) return typeof Forest !== 'undefined' && Forest.tap(g);
     if (g && g.loyX) return loyXOpen(g);
     if (g && g.loyK) { if (loyK[g.loyK]) openCard({ loyK: g.loyK }); return; }
     if (g && g.npc != null && W) { W.talk(g.npc); return; }
@@ -1507,6 +1514,7 @@ const Village = (() => {
       if (e.target.id === 'vilLoyFq') { loyFq = e.target.value; const q = loyFq.trim().toLowerCase(); cardEl.querySelectorAll('[data-a=loyPick]').forEach(b => { b.hidden = !!q && !b.dataset.n.toLowerCase().includes(q); }); } });
     barEl.addEventListener('click', hudAct);
     sheetSwipe(cardEl, closeCard);
+    cardEl.addEventListener('pointerdown', e => { if (typeof Forest !== 'undefined') Forest.press(e); });
     ['fullscreenchange', 'webkitfullscreenchange'].forEach(ev => document.addEventListener(ev, () => { mmoSig = ''; renderMMO(); resize(); requestAnimationFrame(resize); }));
     { const hd = document.querySelector('header.top'); if (hd) new MutationObserver(() => renderNav()).observe(hd, { subtree: true, childList: true, attributes: true, characterData: true }); }
     el.addEventListener('keydown', e => { if (e.key === 'Escape') closeCard(); });
@@ -1529,6 +1537,7 @@ const Village = (() => {
     if (every('pos', 3000)) savePos();
     if (every('hud', 1000)) W.hud();                 // the engine's coin line follows the arcade coins       // presence: the cell you walk to (keys: where you are), deduped
     loadFarms();
+    if (typeof Forest !== 'undefined') Forest.tick(dt);
     if (!W.scene()) { const got = floorGot(); for (const f of floorSpots()) if (!got.includes(f.i) && Math.abs(f.x - me.x) < .6 && Math.abs(f.y - me.y) < .6) pickFloor(f); }
     if (cardL && every('card', 1000)) { const b = building(cardL); if (b || cardL._b) renderCard(); cardL._b = b; }   // once more when a build finishes
     const pt = myPet(); if (pt) { const fed = petFed(pt); follow(pm, me, fed, homeOf(myLot()), dt);
@@ -1552,6 +1561,7 @@ const Village = (() => {
     if (!sc && loyPhase() !== 'off') loyDraw(out);
     if (!sc) for (const L of LOTS) { const kq = L.kk | 0; if (!kq || !movedIn(L)) continue; const x = (L.x + 1) * T + 6, y = (L.y + 3) * T + 12;   // Loy Krathong keepsake by the front door
       out.push({ y, d: () => { const g = W.ctx; g.fillStyle = '#3b2316'; g.fillRect(x - 7, y - 3, 14, 4); g.fillStyle = '#8a5a36'; g.fillRect(x - 6, y - 2, 12, 2); drawKr(g, { id: 'kk' + L.id, s: 1, q: kq }, x, y - 6, 1, loyNight()); } }); }
+    if (typeof Forest !== 'undefined') Forest.draw(out, sc);
     return out;
   }
   // after the engine drew the world: name tags, lot / tower / board pills and the road pickups on the overlay canvas (screen px × dpr)
@@ -1601,6 +1611,7 @@ const Village = (() => {
     if (W.me && typeof Skills !== 'undefined') { const sk = Prog.get().sk || {}, fx = sx(W.me.px), fy = sy(W.me.py + 3), tt = Skills.title();
       if (sk.au) skAura(fx, fy, S()); if (sk.upT) skRing(fx, fy, sk.upT, S()); meAt = [fx / dpr, sy(W.me.py + 3 - 44) / dpr];
       if (tt) tags.push([fx, sy(W.me.py + 3 - 33), tt, { fs: 9, bg: sk.au ? '#ffe08a' : '#fff8e6', line: '#c99a1a' }]); }
+    if (typeof Forest !== 'undefined') Forest.overlay({ pill, tag: (x, y, s, o) => tags.push([x, y, s, o]), sx, sy, S, ctx }, scn);   // 🌲 gate, finds, trees, fishing spots
     drawTags(); arcNear(scn); renderMMO();
   }
   const HOOKS = {
@@ -1626,6 +1637,12 @@ const Village = (() => {
     games: () => arcGames().map(g => ({ id: g.id, emoji: g.emoji, title: g.title, color: g.color })),
     featured: () => typeof featuredId === 'function' ? featuredId() : '',
     play: id => arcPlay(id), arcadeRank: () => act({ arank: 1 }), arcList: () => act({ alist: 1 }), gacha: () => typeof Gacha !== 'undefined' && Gacha.open(), party: () => partyIn(),
+    forestGate() { if (typeof Forest !== 'undefined') Forest.tap({ fx: 'gate' }); },
+    bagExtra() { return typeof Forest !== 'undefined' && Forest.bagStrip ? Forest.bagStrip() : ''; },   // forest finds shown in the 🎒 bag
+    fxBag() { if (typeof Forest !== 'undefined') Forest.bag(); },
+    forestSpot(id) { if (typeof Forest === 'undefined' || !Forest.fishOpen()) return false; Forest.tap({ fx: 'spot', id }); return true; },   // fishing spot tapped (locked = just walk)
+    forestMine() { if (typeof Forest !== 'undefined') Forest.tap({ fx: 'proj' }); },
+    forestTree(i) { if (typeof Forest !== 'undefined') Forest.tap({ fx: 'tree', i }); },   // a forest tree sprite tapped: same as its pill   // the gate arch / the forest's way out, tapped in the world
     tap(x, y) { const px = x * dpr, py = y * dpr, h = hits.slice().reverse().find(r => px >= r.l && px <= r.l + r.w && py >= r.t && py <= r.t + r.h); if (!h) return false; act(h.hit); return true; },
     visible: () => visible(), typing: e => typing(e),
     topInset() { const t = performance.now(); if (t - topIn.t > 500 || !topIn.v) { topIn.t = t; topIn.v = 0; if (mmoEl && wrapEl && visible()) { const c = mmoEl.querySelector('.vm-col'), w = wrapEl.getBoundingClientRect(), m = c && c.getBoundingClientRect(); if (m && m.width > w.width * .4) topIn.v = Math.max(0, Math.min(w.height * .35, m.bottom - w.top)); } } return topIn.v; },   // phones: the status panel spans the top
@@ -1657,6 +1674,8 @@ const Village = (() => {
       sp: { get: () => P.speed / T, set() {}, configurable: true },
       t: { get: () => P.t, set() {}, configurable: true } });
     W = w; C = W.C; R = W.R; ov = W.ov; ovx = ov.getContext('2d'); cv.style.display = 'none';
+    if (typeof Forest !== 'undefined') Forest.init({ W: () => W, O: () => O, me: () => me, cardL: () => cardL, cardEl: () => cardEl, open: L => openCard(L), close: () => closeCard(),
+      rerender: f => { if (f()) renderCard(); }, toast: m => toast(m), feed: m => feed(m), myName: () => (typeof myName === 'function' && myName()) || '', myKey: () => myKey(), esc: escH, renderBar: () => renderBar() });
     relotW(); pm.init = false; floorDay = '';
     spawnSpot();
     for (const id of Object.keys(others)) delete others[id]; syncOthers(); send(true);

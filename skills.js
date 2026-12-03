@@ -13,8 +13,8 @@ const Skills = (() => {
     combat: ['การต่อสู้',    1, ['นักผจญภัยมือใหม่', 'นักดาบประจำซอย', 'ผู้พิทักษ์ดันเจี้ยน', 'นักล่ายักษ์', 'ตำนานดันเจี้ยน'], '⚔️', 'life'],
     cook:   ['ทำอาหาร',     2, ['ลูกมือในครัว', 'แม่ครัวฝึกหัด', 'เชฟประจำซอย', 'เชฟมือทอง', 'ตำนานโรงอาหาร'], '🍳', 'craft', 'ครัวหมู่บ้าน'],
     mine:   ['ขุดแร่',       2, ['คนขุดหิน', 'ช่างเหมือง', 'นักล่าแร่', 'เซียนอัญมณี', 'เจ้าแห่งเหมือง'], '⛏️', 'craft', 'ปากทางเหมือง'],
-    forage: ['หาของป่า',     2, ['คนเดินป่า', 'นักเก็บสมุนไพร', 'พรานป่า', 'ผู้รู้แห่งป่า', 'เจ้าป่า'], '🌿', 'nature', 'ทางเดินป่า'],
-    fish:   ['ตกปลา',       2, ['มือใหม่หัดตก', 'นักตกปลาวันหยุด', 'ชาวประมงประจำซอย', 'เซียนเบ็ด', 'ราชาแห่งสายน้ำ'], '🎣', 'nature', 'ท่าเรือตกปลา'],
+    forage: ['หาของป่า',     1, ['คนเดินป่า', 'นักเก็บสมุนไพร', 'พรานป่า', 'ผู้รู้แห่งป่า', 'เจ้าป่า'], '🌿', 'nature', 'ทางเดินป่า'],
+    fish:   ['ตกปลา',       1, ['มือใหม่หัดตก', 'นักตกปลาวันหยุด', 'ชาวประมงประจำซอย', 'เซียนเบ็ด', 'ราชาแห่งสายน้ำ'], '🎣', 'nature', 'ท่าเรือตกปลา'],
   };
   // paths group the skills (lesson from Ragnarok Origin, _test/references-mmo.md)
   const PATHS = [['nature', '🌿 ธรรมชาติ', ['farm', 'forage', 'fish']], ['life', '💛 ชีวิตประจำวัน', ['pet', 'combat']], ['craft', '🔨 ช่างฝีมือ', ['mine', 'cook']]];
@@ -26,9 +26,11 @@ const Skills = (() => {
     farm: ['เก็บผัก (ไร่ตัวเอง + ไร่ชุมชน): 2 + นาทีที่ปลูก ÷ 6 · ผักบุ้ง 3 · แครอท 5 · มะเขือเทศ 9 · แตงโม 32', 'ช่วยรดน้ำแปลงเพื่อน +2 (วันละ 10 ครั้ง)', 'ผักกลายพันธุ์ ✨ +5'],
     pet: ['ให้อาหาร +20 · อาหารพิเศษ +40', 'ลูบ / เล่นด้วย +3 (วันละ 10 ครั้ง)', 'สัตว์เลี้ยงเจอเหรียญ +5'],
     combat: ['จบรอบดันเจี้ยน: 10 + จำนวนที่ปราบ + ชั้น × 5'],
+    forage: ['เก็บของป่าในป่าริมหมู่บ้าน +6 (หายาก +15) · วันละ 12 จุด', 'เขย่าต้นไม้ +4 (ต้นละครั้งต่อวัน)', 'ตัดไม้ด้วยขวาน +8 · ต้นพัก 2 นาที (ยิ่งเลเวลสูงยิ่งตัดเร็ว)', 'ต้องเปิดโครงการ 🛤️ ทางเดินเข้าป่า ก่อน'],
+    fish: ['ตกปลา: ธรรมดา +8 · ไม่ค่อยเจอ +15 · หายาก +30', 'ปลาชนิดใหม่ในสมุดปลา +20', 'ต้องเปิดโครงการ 🎣 ท่าน้ำ ก่อน'],
   };
   // where "ไปที่…" sends you (the village walks you there; the hub opens it)
-  const GO = { farm: ['ไปที่ไร่', 'farm'], pet: ['ไปหาสัตว์เลี้ยง', 'pet'], combat: ['ไปดันเจี้ยน', 'dungeon'] };
+  const GO = { farm: ['ไปที่ไร่', 'farm'], pet: ['ไปหาสัตว์เลี้ยง', 'pet'], combat: ['ไปดันเจี้ยน', 'dungeon'], forage: ['ไปป่าริมหมู่บ้าน', 'forest'], fish: ['ไปป่าริมหมู่บ้าน', 'forest'] };
   // what each level gives: b = bonus steps (summed, capped by CAP), u = text, k = 'title' | 'bonus' | 'look', soon = look not drawn yet
   const T = (id, i) => ({ k: 'title', u: `ตำแหน่ง "${DEF[id][2][i]}"` });
   const L = (u) => ({ k: 'look', u, soon: 1 });
@@ -46,9 +48,15 @@ const Skills = (() => {
       15: L('ลายอาวุธ: เงิน'), 18: { k: 'title', b: { hp: 1, lv: 1 }, u: 'หัวใจ +2 · เริ่มรอบที่เลเวล 2 · ตำแหน่ง "นักล่ายักษ์"' },
       23: L('ลายอาวุธ: ทอง'), 25: { k: 'title', b: { dmg: .10, reroll: 1 }, u: 'แรง +20% · สุ่มใหม่ 2 ครั้ง · ตำแหน่ง "ตำนานดันเจี้ยน"' } },
   };
+  // phase 2 (2 Dec 2026): foraging doubles + rare finds, fishing a wider bite window (forest.js reads the level) + rare fish
+  PERKS.forage = { 1: T('forage', 0), 4: L('ตะกร้าสาน'), 6: T('forage', 1), 12: T('forage', 2), 18: T('forage', 3), 25: T('forage', 4) };
+  [5, 9, 14, 19, 23].forEach((lv, i) => { PERKS.forage[lv] = { k: 'bonus', b: { dbl: .02 }, u: `เก็บได้ 2 ชิ้น โอกาส ${(i + 1) * 2}%` }; });
+  [7, 11, 16, 21, 24].forEach((lv, i) => { PERKS.forage[lv] = { k: 'bonus', b: { rare: .01 }, u: `เจอของหายากเพิ่ม ${i + 1}%` }; });
+  PERKS.fish = { 1: T('fish', 0), 2: { k: 'bonus', u: 'ช่วงดึงเบ็ดกว้างขึ้น 0.02 วินาทีทุกเลเวล (สูงสุด 1.1 วิ)' }, 6: T('fish', 1), 8: L('หมวกชาวประมง'), 12: T('fish', 2), 18: T('fish', 3), 25: T('fish', 4) };
+  [10, 15, 20, 24].forEach((lv, i) => { PERKS.fish[lv] = { k: 'bonus', b: { rare: .01 }, u: `ปลาหายากโผล่บ่อยขึ้น ${(i + 1) * 10}%` }; });
   // farming grow +1% on ten levels (= 10%)
   [3, 5, 7, 9, 11, 14, 16, 19, 21, 24].forEach((lv, i) => { PERKS.farm[lv] = { k: 'bonus', b: { grow: .01 }, u: `ผักโตเร็วขึ้น ${i + 1}%` }; });
-  const CAP = { grow: .10, extra: .10, fedH: 4, hp: 2, dmg: .20, reroll: 2, lv: 1, pick: 1 };
+  const CAP = { grow: .10, extra: .10, fedH: 4, hp: 2, dmg: .20, reroll: 2, lv: 1, pick: 1, dbl: .10, rare: .05 };
   // per-crop collection stars (Albion's specializations, small): harvests of one crop
   const STARS = [25, 100, 300];
   // cross-skill titles (Ragnarok Origin's advanced path): need every listed skill at that level. Cooking is phase 2.
@@ -101,7 +109,7 @@ const Skills = (() => {
 
   // titles: one worn on the name tag. Every reached title level of every skill is a title you can wear.
   // event titles (18 Nov 2026): earned once at an event, worn the same way (id 'ev', t = the event key)
-  const EV = { loy2569: 'ลอยกระทง 2569' };
+  const EV = { loy2569: 'ลอยกระทง 2569', fishbook: 'นักสะสมปลาครบเล่ม' };
   const evs = () => (st().sk.ev || []).filter(k => EV[k]);
   const xts = () => Object.keys(XT).filter(k => Object.entries(XT[k][1]).every(([id, n]) => level(id) >= n));
   const titles = () => Object.keys(DEF).flatMap(id => DEF[id][2].map((name, i) => ({ id, t: i + 1, name, lv: TITLE_LV[i] })).filter(x => level(id) >= x.lv))

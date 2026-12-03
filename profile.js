@@ -225,7 +225,7 @@ const Profile = (() => {
     if (typeof Village !== 'undefined' && Village.go && inVil) return Village.go(id);
     if (id === 'farm') { const b = document.getElementById('farmBtn'); if (b) b.click(); return; }
     if (id === 'combat') { if (typeof startGame === 'function') startGame('dungeon'); return; }
-    if (id === 'pet') { const v = document.querySelector('[data-view=village]'); if (v) { v.click(); setTimeout(() => Village.go && Village.go('pet'), 400); } else say('สัตว์เลี้ยงอยู่ในหมู่บ้าน 🏘️'); }
+    if (id === 'pet' || id === 'forage' || id === 'fish') { const v = document.querySelector('[data-view=village]'); if (v) { v.click(); setTimeout(() => Village.go && Village.go(id), 400); } else say(id === 'pet' ? 'สัตว์เลี้ยงอยู่ในหมู่บ้าน 🏘️' : 'ป่าริมหมู่บ้านอยู่ทางตะวันตกของหมู่บ้าน 🌲'); }
   }
 
   /* ---------- hub profile bar: worn title + ⭐ total, tap to open ---------- */

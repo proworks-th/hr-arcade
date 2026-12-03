@@ -60,6 +60,12 @@ export function txCPlot(id,fn){return FIREBASE_CONFIG?runTransaction(ref(db(),`r
 // the village order everyone fills together: rooms/_vil/corder = {i,n,by:{key:count},nm:{key:name},h:{i:{key:count}}}
 export function watchCOrder(cb){return FIREBASE_CONFIG?onValue(ref(db(),'rooms/_vil/corder'),s=>cb(s.val())):()=>{}}
 export function txCOrder(fn){return FIREBASE_CONFIG?runTransaction(ref(db(),'rooms/_vil/corder'),fn):Promise.resolve({committed:false})}
+// village projects everyone funds (skills phase 2): rooms/_vil/proj/{id} = {n: coins in, by:{key:coins}, nm:{key:name}, t}
+export function watchProj(cb){return FIREBASE_CONFIG?onValue(ref(db(),'rooms/_vil/proj'),s=>cb(s.val()||{})):()=>{}}
+export function txProj(id,fn){return FIREBASE_CONFIG?runTransaction(ref(db(),`rooms/_vil/proj/${String(id).replace(/[^a-z]/g,'')}`),fn):Promise.resolve({committed:false})}
+// forest trees (skills phase 2, 3 Dec 2026): a chopped tree rests for everyone; rooms/_vil/trees/{i} = { u: rest-until ms, k: who }
+export function watchTrees(cb){return FIREBASE_CONFIG?onValue(ref(db(),'rooms/_vil/trees'),s=>cb(s.val()||{})):()=>{}}
+export function txTree(i,fn){return FIREBASE_CONFIG?runTransaction(ref(db(),`rooms/_vil/trees/${i|0}`),fn):Promise.resolve({committed:false})}
 
 /* ---------- activity feed ---------- */
 export function pushFeed(m,n='',a=''){if(FIREBASE_CONFIG)push(ref(db(),'rooms/_hub/feed'),{m:String(m).slice(0,120),n,a,t:serverTimestamp()})}

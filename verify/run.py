@@ -737,7 +737,130 @@ def village(page, base, shot):
     page.evaluate("store.set('name', 'ทดสอบ')")
 
 
-SCREENS = {'office': office, 'farm': farm, 'hub': hub, 'tower': tower, 'village': village, 'spot': solo('spot'), 'run': solo('run'), 'whack': solo('whack'), 'stack': solo('stack', 600),
+# 🌲 skills phase 2 (2 Dec 2026): gate → village project fund → forest → forage, shake, fish, book (mock DB only)
+FX_ST = "(() => { const W = Village._dbg.W, x = (Prog.get().fx || {}); return { here: W.forest.here(), gate: Forest.gateOpen(), fish: Forest.fishOpen(), path: Forest.have('path'), pier: Forest.have('pier'), fp: (x.fp || []).length, sh: (x.sh || []).length, bag: x.bag || {}, book: x.book || {}, xf: Skills.xp('forage'), xs: Skills.xp('fish'), card: document.querySelector('.vil-card:not([hidden]) h4')?.textContent || '', F: Forest._test.fishing() && Forest._test.fishing().ph, coins: Prog.get().coins } })()"
+def forest(page, base, shot):
+    page.goto(base + '/index.html?test=1')
+    page.wait_for_function('window.__app', timeout=3000)
+    page.evaluate(VILLAGE_SEED)
+    page.evaluate("(async () => { const M = await import('/verify/mocks/firebase-database.js'); await M.set(M.ref(null, 'rooms/_vil/proj'), {}); await M.set(M.ref(null, 'rooms/_vil/trees'), {}); const p = Prog.get(); p.coins = 200000; p.fx = null; Prog.put(p); })()")
+    if page.is_visible('[data-view=village]'):
+        page.click('[data-view=village]')
+    page.wait_for_function("Village._dbg.ready && Village._dbg.W && Village._dbg.W.forest && typeof Forest !== 'undefined'", timeout=8000)
+    bad = []
+    # TAPS (3 Dec 2026): one list of everything tappable; none may hide another at its centre, no farm plot under a box,
+    # and each place has its kinds (village buildings/shop, arcade cabinets, forest door/trees/spots/mine)
+    tp = page.evaluate("(() => { const W = Village._dbg.W; return { hidden: W.forest.tapHidden(), taps: W.forest.taps() }; })()")
+    kinds = {(t['sc'], t['k']) for t in tp['taps']}
+    need = {('village', k) for k in ('fgate', 'tower', 'board', 'enter', 'shop', 'orders', 'chest')} | {('forest', k) for k in ('fgate', 'ftree', 'fspot', 'fmine')} | {('arcade', 'mach')}
+    if tp['hidden'] or not need <= kinds:
+        bad.append(['tappables', {'hidden': tp['hidden'], 'missing': sorted(need - kinds)}])
+    # closed gate: tapping the arch itself (not only its pill) opens the project card (3 Dec 2026)
+    page.evaluate("Village._dbg.W.warp([1, 9]); Village._dbg.W.forest.tapTile(-2, 10)")
+    page.wait_for_timeout(900)
+    if 'โครงการหมู่บ้าน' not in page.evaluate(FX_ST)['card']:
+        bad.append(['tap on the gate arch', page.evaluate(FX_ST)])
+    # closed gate: the pill opens the project card
+    page.evaluate("Village._dbg.W.warp([1, 9]); Village._dbg.act({ fx: 'gate' })")
+    page.wait_for_timeout(900)
+    s0 = page.evaluate(FX_ST)
+    if s0['gate'] or 'โครงการหมู่บ้าน' not in s0['card']:
+        bad.append(['closed gate', s0])
+    shot('forest-gate')
+    page.click('.vil-card [data-a=fxGive][data-n="10000"]')
+    page.wait_for_function("Forest.have('path') === 10000", timeout=3000)
+    page.evaluate("(async () => { const M = await import('/verify/mocks/firebase-database.js'); await M.set(M.ref(null, 'rooms/_vil/proj/path'), { n: 149500, by: { x: 139500 }, nm: { x: 'คนอื่น' } }); })()")
+    page.wait_for_function("Forest.have('path') === 149500", timeout=3000)
+    page.click('.vil-card [data-a=fxGive][data-n="500"]')
+    page.wait_for_function("Forest.gateOpen()", timeout=3000)
+    s1 = page.evaluate(FX_ST)
+    if s1['coins'] != 200000 - 10000 - 500:
+        bad.append(['fund coins', s1])
+    page.click('.vil-card [data-a=fxEnter]')
+    page.wait_for_function("Village._dbg.W.forest.here()", timeout=8000)
+    page.wait_for_timeout(700)
+    shot('forest')
+    # map check (3 Dec 2026): every stand tile (spots, trees, mine, door) open and reachable from the entry; the
+    # same check must catch made-up mistakes (wall in the way, point in a wall, outside, repeated id, no trees)
+    mc = page.evaluate("""(() => { const f = Village._dbg.W.forest, G = ['.....', '.###.', '.#.#.', '.###.', '.....'];
+      const c = (p, rows) => f.checkGrid(rows || G, [0, 4], p).join(' | ');
+      return { live: f.check(), closed: f.closedReach(), trees: f.trees.length, spots: f.spots.length, ok: c([{ id: 'a', x: 4, y: 0 }]), walled: c([{ id: 'in', x: 2, y: 2 }]),
+        wall: c([{ id: 'w', x: 1, y: 1 }]), out: c([{ id: 'o', x: 9, y: 0 }]), dup: c([{ id: 'd', x: 0, y: 0 }, { id: 'd', x: 4, y: 4 }]) }; })()""")
+    if mc['live'] or mc['closed'] or mc['trees'] < 8 or mc['spots'] != 5:
+        bad.append(['map check (live forest)', mc])
+    for k, want in (('ok', ''), ('walled', 'cannot walk there'), ('wall', 'stand tile blocked'), ('out', 'outside the map'), ('dup', 'repeated id')):
+        if (want == '' and mc[k]) or (want and want not in mc[k]):
+            bad.append(['map check missed ' + k, mc[k]])
+    # forage: walk onto a find; shake the first tree
+    page.evaluate("(() => { const f = Forest._test.finds()[0]; Village._dbg.W.place([f.x, f.y]); })()")
+    page.wait_for_function("((Prog.get().fx || {}).fp || []).length === 1", timeout=3000)
+    # tap the tree's crown in the world (not its pill): you walk to it and shake it
+    page.evaluate("(() => { const W = Village._dbg.W, t = W.forest.trees[0]; W.place([t.x, t.y + 1]); W.forest.tapTile(t.x, t.y - 1); })()")
+    page.wait_for_function("((Prog.get().fx || {}).sh || []).length === 1", timeout=4000)
+    s2 = page.evaluate(FX_ST)
+    if s2['xf'] < 10 or sum(s2['bag'].values()) < 1:
+        bad.append(['forage', s2])
+    # chopping (3 Dec 2026): a shaken tree asks for an axe → buy → chop → 🪵 ไม้, and the tree rests for everyone (mock DB)
+    page.evaluate("Village._dbg.act({ fx: 'tree', i: 0 })")
+    page.wait_for_timeout(300)
+    if 'ตัดไม้' not in page.evaluate(FX_ST)['card']:
+        bad.append(['axe card', page.evaluate(FX_ST)])
+    c0 = page.evaluate("Prog.get().coins")
+    page.click('.vil-card [data-a=fxAxe]')   # buying starts the chop on the tree you tapped
+    page.wait_for_function("Forest._test.chop()", timeout=3000)
+    page.wait_for_timeout(600)
+    shot('forest-chop')
+    page.evaluate("Forest._test.chopNow()")
+    page.wait_for_function("((Prog.get().fx || {}).bag || {}).wood >= 1 && Forest._test.restLeft(0) > 60000", timeout=4000)
+    ch = page.evaluate("(async () => { const M = await import('/verify/mocks/firebase-database.js'); const v = (await M.get(M.ref(null, 'rooms/_vil/trees/0'))).val(); Village._dbg.act({ fx: 'tree', i: 0 }); return { coins: Prog.get().coins, axe: Prog.get().fx.axe, ch: Prog.get().fx.ch, db: v && v.u > Date.now(), again: !!Forest._test.chop(), xf: Skills.xp('forage') } })()")
+    if ch['coins'] != c0 - 1000 or ch['axe'] != 1 or ch['ch'] != 1 or not ch['db'] or ch['again'] or ch['xf'] < s2['xf'] + 8:
+        bad.append(['chop', ch])
+    page.wait_for_timeout(300)
+    shot('forest-rest')
+    # the 🎒 bag shows the forest basket; its button opens the basket card
+    BAGC = "[...document.querySelectorAll('*')].find(e => e.shadowRoot && e.shadowRoot.getElementById('card')).shadowRoot.getElementById('card')"
+    page.evaluate("Village._dbg.W.bag()")
+    page.wait_for_timeout(300)
+    bh = page.evaluate(BAGC + ".innerHTML")
+    if 'ของป่า' not in bh or 'data-a="fxbag"' not in bh:
+        bad.append(['forest finds in the 🎒 bag', bh[:300]])
+    shot('forest-bag')
+    page.evaluate(BAGC + ".querySelector('[data-a=fxbag]').click()")
+    page.wait_for_timeout(400)
+    if 'ตะกร้าของป่า' not in page.evaluate(FX_ST)['card']:
+        bad.append(['bag → forest basket', page.evaluate(FX_ST)])
+    page.evaluate("Village._dbg.close && Village._dbg.close()")
+    # fishing: locked until 🎣 ท่าน้ำ is funded, then cast → early pull scares it → cast → bite → pull = caught
+    page.evaluate("(() => { const W = Village._dbg.W, s = W.forest.spots.find(x => x.id === 'rw'); W.place([s.x, s.y]); Village._dbg.act({ fx: 'spot', id: 'rw' }); })()")
+    page.wait_for_timeout(400)
+    if 'โครงการ' not in page.evaluate(FX_ST)['card']:
+        bad.append(['fishing locked', page.evaluate(FX_ST)])
+    page.evaluate("(async () => { const M = await import('/verify/mocks/firebase-database.js'); await M.set(M.ref(null, 'rooms/_vil/proj/pier'), { n: 200000, by: {}, nm: {} }); })()")
+    page.wait_for_function("Forest.fishOpen()", timeout=3000)
+    page.evaluate("Village._dbg.act({ fx: 'spot', id: 'rw' })")
+    page.wait_for_function("Forest._test.fishing() && Forest._test.fishing().ph === 'ready'", timeout=3000)
+    page.click('.vil-card [data-a=fxPull]')
+    page.click('.vil-card [data-a=fxPull]')
+    early = page.evaluate("Forest._test.fishing().ph")
+    page.click('.vil-card [data-a=fxPull]')
+    page.evaluate("Forest._test.bite()")
+    page.wait_for_function("Forest._test.fishing().ph === 'bite'", timeout=3000)
+    page.dispatch_event('.vil-card [data-a=fxPull]', 'pointerdown')   # the button pulses, so a normal click waits past the window
+    s3 = page.evaluate(FX_ST)
+    if early != 'early' or s3['F'] != 'got' or sum(s3['book'].values()) != 1 or s3['xs'] < 28:
+        bad.append(['fishing', early, s3])
+    page.wait_for_timeout(500)
+    shot('forest-fish')
+    page.click('.vil-card [data-a=fxBook]')
+    page.wait_for_timeout(300)
+    shot('forest-book')
+    page.evaluate("(() => { const f = Village._dbg.W.forest, d = f.room.door; f.tapTile(d[0], d[1] - 1); })()")   # tap the way out itself
+    page.wait_for_function("!Village._dbg.W.forest.here()", timeout=3000)
+    if bad:
+        raise AssertionError('forest wrong: ' + json.dumps(bad, ensure_ascii=False))
+
+
+SCREENS = {'office': office, 'farm': farm, 'hub': hub, 'tower': tower, 'village': village, 'forest': forest, 'spot': solo('spot'), 'run': solo('run'), 'whack': solo('whack'), 'stack': solo('stack', 600),
            'tetris': solo('tetris'), 'stamp': solo('stamp'), 'barista': solo('barista', 2500), 'toss': solo('toss'), 'slack': solo('slack', 2000), 'conga': solo('conga', 2000), 'prism': solo('prism'), 'desk': solo('desk'), 'dungeon': dungeon, 'dungeon-leave': dungeon_leave,
            'party': party2d}
 

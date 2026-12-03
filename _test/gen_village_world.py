@@ -1,6 +1,6 @@
 # Builds village-world.js (the live cozy village engine) from _test/village-cozy-big.html. Run from the repo root: python _test/gen_village_world.py
 # Run from the repo root: python <this> ; asserts every replacement hits exactly once.
-import re, json, sys
+import re, json, sys, os
 SRC = '_test/village-cozy-big.html'
 html = open(SRC, encoding='utf-8').read()
 css = html.split('<style>')[1].split('</style>')[0]
@@ -58,6 +58,7 @@ rep("const S = Object.fromEntries(await Promise.all(['grass', 'house', 'maple', 
     "const ATL = await img('assets/village/maeve-atlas.png'), cutA = (y, w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(ATL, 0, y, w, h, 0, 0, w, h); return c; };\n"
     "const S = { grass: cutA(0, 192, 64), house: cutA(64, 224, 112), maple: cutA(176, 160, 48), fences: cutA(224, 48, 80) };")
 rep("await img('kenney/' + (n === 'cursor' ? 'cursor-pixel-pack' : 'tiny-' + n) + '/tilemap_packed.png')", "await img('assets/village/kenney-' + n + '.png')")
+rep("const ktc = {};", "K.town = await img('assets/village/tinytown.png');   // Kenney Tiny Town (CC0): the forest's stone arch, wall, logs, mushrooms\nconst ktc = {};")
 rep("img('../assets/mi/chars/' + w + '_' + a + '.png')", "img('assets/mi/chars/' + w + '_' + a + '.png')")
 rep_line("const [farmSrc, soloSrc] = await Promise.all(", "// crops + palette come from farm.js / solo-games.js (globals)")
 rep_line("const CROPS = new Function(", "")
@@ -136,6 +137,123 @@ function drawTrophy(g, x, y) { const f = (a, b, w, h, c) => { g.fillStyle = c; g
   f(1, -10, 14, 25, O); f(2, -9, 12, 18, '#f7e3b5'); f(2, 9, 12, 5, '#a8643a'); f(5, -7, 6, 5, '#ffd23f'); f(7, -2, 2, 3, '#ffd23f'); f(5, 1, 6, 1, '#c99a1a');
   for (let i = 0; i < 3; i++) f(4, 3 + i * 2, 8, 1, '#c9a27a'); }
 /* ============ ground, painted in chunks the first time they come on screen ============ */""")
+
+# ---------------- 🌲 ป่าริมหมู่บ้าน (skills phase 2, 2 Dec 2026): a separate outdoor scene behind the west gate ----------------
+# Owner: separate map behind a gate, opened by a village project (village.js decides when the gate is open).
+# The scene sits right of the rooms strip, so the grid grows by 52 columns; the village's own coordinates do not change.
+rep("RX0 = 76, C = RX0 + 8 * 16, R = VR + VM,", "RX0 = 76, C = RX0 + 8 * 16 + 52, R = VR + VM,")
+rep("const sceneOf = c => ROOMS.find(r => c[0] >= r.x0 && c[0] < r.x0 + r.w && c[1] >= r.y0 && c[1] <= r.y0 + r.h) || null;",
+    "const sceneOf = c => ROOMS.find(r => c[0] >= r.x0 && c[0] < r.x0 + r.w && c[1] >= r.y0 && c[1] <= r.y0 + r.h)\n"
+    "  || (FOREST && c[0] >= FOREST.x0 && c[0] < FOREST.x0 + FOREST.w && c[1] >= FOREST.y0 && c[1] <= FOREST.y0 + FOREST.h ? FOREST : null);")
+FOREST_JS = r"""/* ============ 🌲 ป่าริมหมู่บ้าน: river + pier, pond, paths, a closed mine, a camp clearing (skills phase 2, 2 Dec 2026) ============ */
+// Local tiles lx 0..FW-1, ly 0..FH-1; the ring one tile outside is painted grass and blocked. The bottom middle (door) leads
+// back to the village gate. Lists for village.js: FSPOTS fishing spots, FTREES shakeable trees, FCELLS forage cells.
+// The layout itself is data: _test/forest_layout.py (one source for the engine and the plan picture), compiled into FL.
+const FL = @@FL@@;
+const FX0 = RX0 + 8 * 16 + 2, FY0 = 3, FW = FL.w, FH = FL.h;
+const FOREST = { kind: 'forest', title: '🌲 ป่าริมหมู่บ้าน', x0: FX0, y0: FY0, w: FW, h: FH, out: [0, 9], door: [FX0 + FL.door, FY0 + FH], entry: [FX0 + FL.door, FY0 + FH - 1] };
+const inF = (x, y) => x >= FX0 - 1 && x <= FX0 + FW && y >= FY0 - 1 && y <= FY0 + FH + 1, atF = (x, y) => inF(x, y) ? gAt(x, y) : 1;
+const FSPOTS = [], FTREES = [], FCELLS = [], FPIER = [];
+const FZ = (lx, ly) => FL.zones.find(z => lx >= z.box[0] && ly >= z.box[1] && lx <= z.box[2] && ly <= z.box[3]) || null;   // zone of a local tile
+// zone decor painted with the ground: thick flowers in the meadow, mushrooms under the grove, tall grass on the river bank
+function fdecor(g, x, y) { const lx = x - FX0, ly = y - FY0; if (gAt(x, y) !== 1 || blk(x, y) || lx < 0 || ly < 0 || lx >= FW || ly >= FH) return;
+  const z = FZ(lx, ly), h = hashXY(x + 71, y + 13), X = x * T, Y = y * T;
+  if (z && z.look === 'flowers') { if (h < .8) flower(g, X + 2 + (h * 97 | 0) % 10, Y + 2 + (h * 53 | 0) % 8); if (h < .45) flower(g, X + 9 - (h * 31 | 0) % 6, Y + 9); return; }
+  if (z && z.look === 'grove') { g.fillStyle = 'rgba(20,60,30,.16)'; g.fillRect(X, Y, T, T);
+    if (h < .06) g.drawImage(kt('town', 29), X + 4, Y + 6, 9, 9); return; }   // little mushrooms (Tiny Town, small so they don't look like a find)
+  let wet = false; for (let d = 1; d <= 2 && !wet; d++) for (const [dx, dy] of [[0, -d], [0, d], [-d, 0], [d, 0]]) if (gAt(x + dx, y + dy) === 6) wet = true;
+  if (wet && h < .18) g.drawImage(kt('farm', h < .09 ? 64 : 80), X, Y); }   // bank plants (Tiny Farm)
+// map check (tests and the build): every point must sit inside the map, have its own id, stand on an open tile and be
+// reachable from the entry. o = { x0, y0, w, h, blocked(x, y), entry: [x, y], points: [{ id, x, y }] } → problems (text)
+function mapCheck(o) { const bad = [], seen = new Set([o.entry.join()]), q = [o.entry], ids = new Set();
+  const inside = (x, y) => x >= o.x0 && y >= o.y0 && x < o.x0 + o.w && y < o.y0 + o.h;
+  if (!inside(...o.entry) || o.blocked(...o.entry)) bad.push('entry: blocked or outside');
+  while (q.length) { const [x, y] = q.pop(); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, ny = y + dy, k = nx + ',' + ny;
+    if (!seen.has(k) && inside(nx, ny) && !o.blocked(nx, ny)) { seen.add(k); q.push([nx, ny]); } } }
+  for (const p of o.points) { const at = `${p.id} at ${p.x - o.x0},${p.y - o.y0}`;
+    if (ids.has(p.id)) bad.push('repeated id: ' + p.id); ids.add(p.id);
+    if (!inside(p.x, p.y)) bad.push('outside the map: ' + at); else if (o.blocked(p.x, p.y)) bad.push('stand tile blocked: ' + at); else if (!seen.has(p.x + ',' + p.y)) bad.push('cannot walk there from the entry: ' + at); }
+  return { bad, seen }; }
+{ const sg = (lx, ly, v, b) => { setG(FX0 + lx, FY0 + ly, v); setBlk(FX0 + lx, FY0 + ly, b); }, lg = (lx, ly) => gAt(FX0 + lx, FY0 + ly), lb = (lx, ly) => blk(FX0 + lx, FY0 + ly);
+  rect(-1, -1, FW, FH + 1, (x, y) => sg(x, y, 1, x < 0 || x >= FW || y < FL.top || y >= FH ? 1 : 0));
+  for (const [x0, y0, x1, y1, v, b] of FL.ground) rect(x0, y0, x1, y1, (x, y) => sg(x, y, v, b));   // river, pond, paths, pier, cliff ...
+  // fishing spots: stand here, face the water
+  for (const s of FL.spots) FSPOTS.push({ id: s.id, kind: s.kind, x: FX0 + s.x, y: FY0 + s.y, face: s.face });
+  for (const s of FSPOTS) { if (gAt(s.x, s.y) === 6) setG(s.x, s.y, 0); setBlk(s.x, s.y, 0); }   // a spot on grass stays grass
+  rect(0, 0, FW - 1, FH - 1, (x, y) => { if (lg(x, y) === 7) FPIER.push([FX0 + x, FY0 + y]); });   // boards drawn by groundOver
+  // mine face, camp fire, pier posts, lily pads
+  const MX = (FX0 + FL.mine.x) * T, MY0 = (FY0 + FL.mine.y) * T;
+  add(MY0 + 3 * T + 15, g => { g.fillStyle = O; g.fillRect(MX - 1, MY0 - 1, 9 * T + 2, 4 * T + 2);
+    for (let j = 0; j < 4; j++) for (let i = 0; i < 9; i++) g.drawImage(kt('town', 126), MX + i * T, MY0 + j * T);           // stone wall (Tiny Town)
+    g.fillStyle = '#1b1422'; g.fillRect(MX + 4 * T + 3, MY0 + 2 * T + 3, 2 * T - 6, 2 * T - 3);                          // dark inside the arch
+    [[111, 0, 0], [112, 1, 0], [123, 0, 1], [124, 1, 1]].forEach(([id, i, j]) => g.drawImage(kt('town', id), MX + (4 + i) * T, MY0 + (2 + j) * T)); });   // barred arch: closed
+  setBlk(FX0 + FL.camp.fire[0], FY0 + FL.camp.fire[1], 1);
+  add((FY0 + FL.camp.fire[1]) * T + 14, (g, t) => { const x = (FX0 + FL.camp.fire[0]) * T, y = (FY0 + FL.camp.fire[1]) * T; g.fillStyle = '#77746f'; for (let i = 0; i < 7; i++) { const a = i / 7 * 6.28; g.fillRect(x + 6 + Math.cos(a) * 6, y + 9 + Math.sin(a) * 4, 4, 3); }
+    g.fillStyle = '#7a4a2c'; g.fillRect(x + 2, y + 8, 12, 3); g.fillRect(x + 5, y + 5, 3, 9); });
+  for (const [x, y] of FL.camp.seats) ((x, y) => { setBlk(FX0 + x, FY0 + y, 1); add((FY0 + y) * T + 12, g => g.drawImage(kt('town', 106), (FX0 + x) * T, (FY0 + y) * T)); })(x, y);   // log seats (Tiny Town log)
+  for (const [rx, ry, n] of FL.ropes) for (let i = 0; i < n; i++) fence(FX0 + rx + i, FY0 + ry, i === 0 ? 0 : i === n - 1 ? 2 : 1);   // a fence across a closed way (Maeve, like the village)
+  // bamboo clumps in the bamboo zones (blocking, like trees)
+  for (const z of FL.zones) if (z.look === 'bamboo') rect(z.box[0], z.box[1], z.box[2], z.box[3], (lx, ly) => { const x = FX0 + lx, y = FY0 + ly;
+    // every other row and column (open lanes between, so nothing gets walled in), most of them filled, off the paths
+    if ((lx - z.box[0]) % 2 || (ly - z.box[1]) % 2 || lg(lx, ly) !== 1 || lb(lx, ly) || hashXY(x + 5, y + 9) > .85) return;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (lg(lx + dx, ly + dy) !== 1) return;
+    setBlk(x, y, 1); const h = hashXY(x, y + 3);
+    add(y * T + 14, g => { const bx = x * T, by = y * T + 15; for (let i = 0; i < 4; i++) { const sx = bx + 2 + i * 3 + (i & 1), ht = 26 + ((h * 50 + i * 7) | 0) % 12;
+      g.fillStyle = O; g.fillRect(sx - 1, by - ht - 1, 4, ht + 1); g.fillStyle = i & 1 ? '#7fbf45' : '#5f9f35'; g.fillRect(sx, by - ht, 2, ht);
+      g.fillStyle = '#3f6f25'; for (let k = by - 6; k > by - ht; k -= 7) g.fillRect(sx, k, 2, 1);
+      g.fillStyle = '#8fd65a'; g.fillRect(sx + 2, by - ht + 3 + i, 4, 2); g.fillRect(sx - 4, by - ht + 8, 4, 2); } }, { shadow: [x * T + 8, y * T + 14, 7] }); });
+  // trees: a line round the edge, a few north of the river, then a scatter that keeps paths, banks and spots clear
+  const near = (lx, ly, d, f) => { for (let dy = -d; dy <= d; dy++) for (let dx = -d; dx <= d; dx++) if (f(lx + dx, ly + dy)) return true; return false; };
+  const soft = (lx, ly) => lg(lx, ly) === 1 && !lb(lx, ly);
+  const RG = FL.ring;
+  for (let ly = RG.side_y0; ly < FH; ly += 2) for (const lx of [0, FW - 1]) if (soft(lx, ly)) tree(FX0 + lx, FY0 + ly, hashXY(lx, ly) < .7 ? 'big' : 'mid');
+  for (let lx = 1; lx < FW - 1; lx += 2) if (Math.abs(lx - FL.door) > RG.door_gap && soft(lx, FH - 1)) tree(FX0 + lx, FY0 + FH - 1, hashXY(lx, 99) < .6 ? 'big' : 'mid');
+  for (let lx = 1; lx < FW; lx += RG.top_step) if (soft(lx, RG.top_y)) tree(FX0 + lx, FY0 + RG.top_y, hashXY(lx, RG.top_y) < .5 ? 'big' : 'mid');
+  const spotNear = (lx, ly) => FSPOTS.some(s => Math.abs(s.x - FX0 - lx) <= 1 && Math.abs(s.y - FY0 - ly) <= 1);
+  for (let ly = FL.scatter.y0; ly < FH - 2; ly++) for (let lx = 2; lx < FW - 2; lx++) {
+    const zn = FZ(lx, ly), dens = zn && zn.trees != null ? zn.trees : FL.scatter.density;
+    if (!soft(lx, ly) || !soft(lx, ly + 1) || hashXY(lx + 300, ly) > dens || spotNear(lx, ly)) continue;
+    if (near(lx, ly, 1, (x, y) => lg(x, y) !== 1) || near(lx, ly, 1, (x, y) => lb(x, y) && lg(x, y) === 1)) continue;   // off paths and water, not touching another tree
+    const h = hashXY(lx, ly + 500) * (zn && zn.chop ? .8 : 1); tree(FX0 + lx, FY0 + ly, h < .55 ? 'big' : h < .85 ? 'mid' : 'sap');
+    if (h < .85 && (zn && zn.chop || near(lx, ly, 2, (x, y) => lg(x, y) === 0))) FTREES.push({ x: FX0 + lx, y: FY0 + ly, k: h < .55 ? 'big' : 'mid' }); }
+  // what you can reach from the gate (flood fill; walkable() is not defined yet while the world builds)
+  const { seen } = mapCheck({ x0: FX0, y0: FY0, w: FW, h: FH, blocked: (x, y) => !!blk(x, y), entry: FOREST.entry, points: [] });
+  FTREES.splice(0, FTREES.length, ...FTREES.filter(t => seen.has(t.x + ',' + (t.y + 1))).sort((a, b) => hashXY(a.x, a.y) - hashXY(b.x, b.y)).slice(0, 12));
+  for (const k of seen) { const [x, y] = k.split(',').map(Number), lx = x - FX0, ly = y - FY0;
+    if (lg(lx, ly) === 1 && ly > FL.forage_y0 && ly < FH - 3 && !near(lx, ly, 1, (a, b) => lg(a, b) === 6) && !spotNear(lx, ly) && !FTREES.some(t => t.x === x && t.y + 1 === y)) FCELLS.push([x, y]); } }
+for (const z of FL.zones) if (z.finds.length && !FCELLS.some(([x, y]) => (FZ(x - FX0, y - FY0) || {}).id === z.id)) console.warn('forest: no forage cells in zone', z.id);
+// the gate at the west end of the main road (border tiles x -2, y 8–11): two posts, a beam with leaves
+add(11 * T + 14, g => { const X = -2 * T, f = (a, b, w, h, c) => { g.fillStyle = c; g.fillRect(X + a, b, w, h); };
+  for (const py of [8, 11]) { f(4, py * T - 16, 8, 30, O); f(5, py * T - 15, 6, 28, '#8a5a36'); f(5, py * T - 15, 2, 28, '#a8703f'); }
+  f(2, 8 * T - 22, 12, 4 * T + 2, O); f(3, 8 * T - 21, 10, 4 * T, '#a8703f'); f(3, 8 * T - 21, 10, 2, '#c99a62');
+  for (let i = 0; i < 9; i++) { f(1 + (i % 3) * 4, 8 * T - 20 + i * 7, 5, 4, i % 2 ? '#4f8f3a' : '#5fae4a'); } }, { shadow: [-2 * T + 8, 11 * T + 13, 6] });
+/* ============ ground, painted in chunks the first time they come on screen ============ */"""
+rep("/* ============ ground, painted in chunks the first time they come on screen ============ */", FOREST_JS)
+# painter: the forest's tiles get their own seed and real edges (outside the village, gr() used to call everything grass)
+rep("gr = (x, y) => x < -VM || y < -VM || x >= VC + VM || y >= VR + VM || at(x, y) === 1 || at(x, y) === 6;",
+    "gr = (x, y) => (at === tileV && (x < -VM || y < -VM || x >= VC + VM || y >= VR + VM)) || at(x, y) === 1 || at(x, y) === 6;")
+rep("rnd() < (y > 11 && y < 33 && x > 48 ? .3 : .12)", "rnd() < (y > 11 && y < 33 && x > 48 && x < VC ? .3 : .12)")
+rep("  RS = keep; groundOver(g, X0 * T,",
+    "  for (let y = Math.max(Y0, FY0 - 1); y < Math.min(Y0 + CHUNK, FY0 + FH + 2); y++) for (let x = Math.max(X0, FX0 - 1); x < Math.min(X0 + CHUNK, FX0 + FW + 1); x++) { RS = 1 + Math.floor(hashXY(x, y) * 2147483645); groundTile(g, x, y, atF, blk); fdecor(g, x, y); }\n"
+    "  RS = keep; groundOver(g, X0 * T,")
+rep("    g.drawImage(wt(id), x * T, y * T); }\n",
+    "    g.drawImage(wt(id), x * T, y * T); }\n"
+    "  { const wf = (x, y) => !inF(x, y) || gAt(x, y) === 6;   // the forest's river and pond (the river runs on past both edges)\n"
+    "    for (let y = Math.max(FY0 - 1, Math.floor(by0 / T)); y < Math.min(FY0 + FH + 2, Math.ceil(by1 / T)); y++) for (let x = Math.max(FX0 - 1, Math.floor(bx0 / T)); x < Math.min(FX0 + FW + 1, Math.ceil(bx1 / T)); x++) {\n"
+    "      if (gAt(x, y) !== 6) continue; const n = !wf(x, y - 1), s = !wf(x, y + 1), w = !wf(x - 1, y), e = !wf(x + 1, y);\n"
+    "      const id = n ? (w ? 18 : e ? 20 : 19) : s ? (w ? 54 : e ? 56 : 55) : w ? 36 : e ? 38\n"
+    "        : !wf(x + 1, y - 1) ? 72 : !wf(x - 1, y - 1) ? 74 : !wf(x + 1, y + 1) ? 92 : !wf(x - 1, y + 1) ? 93 : 37;\n"
+    "      g.drawImage(wt(id), x * T, y * T); }\n"
+    "    for (const [px, y] of FPIER) { const X = px * T, Y = y * T; if (X >= bx1 || X + T <= bx0 || Y >= by1 || Y + T <= by0) continue;   // pier boards\n"
+    "      g.fillStyle = '#a8703f'; g.fillRect(X, Y, T, T); g.fillStyle = '#7a4a2c'; for (let k = 0; k < 4; k++) g.fillRect(X, Y + k * 4 + 3, T, 1); g.fillStyle = O; g.fillRect(X, Y, 2, T); g.fillRect(X + 14, Y, 2, T); }\n"
+    "    for (const [x, y] of FL.lilies) { const X = (FX0 + x) * T, Y = (FY0 + y) * T; if (X < bx0 - 8 || X > bx1 + 8 || Y < by0 - 8 || Y > by1 + 8) continue;\n"
+    "      g.fillStyle = '#2f7d3a'; g.beginPath(); g.ellipse(X, Y, 5, 3, 0, .5, 6.1); g.lineTo(X, Y); g.fill(); g.fillStyle = '#5fbf5a'; g.beginPath(); g.ellipse(X, Y - 1, 4, 2, 0, .5, 6.1); g.lineTo(X, Y - 1); g.fill(); } }\n")
+# the forest is outdoors: keep the village zoom, daylight, rides; the exit button says where it goes
+rep("SC = s ? Math.max(2,", "SC = s && s.kind === 'forest' ? (outSC || SC) : s ? Math.max(2,")
+rep("exitB.style.display = s ? 'block' : 'none';", "exitB.style.display = s ? 'block' : 'none'; exitB.textContent = s && s.kind === 'forest' ? '🏘️ กลับหมู่บ้าน' : '🚪 ออกไปข้างนอก';")
+rep("function tint(h, inside) { const night", "function tint(h, inside) { inside = inside && !(scene && scene.kind === 'forest'); const night")
+rep("const riding = P => P === me && F.ride !== 'walk' && !sceneOf(cellOf(me)) ? F.ride : '';",
+    "const riding = P => P === me && F.ride !== 'walk' && (s => !s || s.kind === 'forest')(sceneOf(cellOf(me))) ? F.ride : '';")
 
 # ---------------- world build → a function that can run again when lots change ----------------
 A = "/* ============ world grid"; B = "/* ============ people ============ */"
@@ -647,7 +765,7 @@ API = r"""// rebuild the static world when the live lots change (stage, colours,
 function relots() { const keep = {}; for (const p of PLOTS) if (!p.home) keep[p.x + ',' + p.y] = { o: p.o, by: p.by, bn: p.bn, c: p.c, t: p.t, w: p.w, fw: p.fw, rt: p.rt };
   const was = scene; buildWorld(); PLOT_AT = null;
   for (const p of PLOTS) Object.assign(p, keep[p.x + ',' + p.y] || {});
-  if (was) { const s2 = ROOMS.find(r => r.slot === was.slot) || null; scene = s2;
+  if (was) { const s2 = was.kind === 'forest' ? FOREST : ROOMS.find(r => r.slot === was.slot) || null; scene = s2;
     if (!s2) { place(me, was.out); scene = null; enterScene(null); } else if (!walkable(...cellOf(me))) place(me, s2.entry); }
   else if (!walkable(...cellOf(me))) { const c = near(...cellOf(me)); if (c) place(me, c); } }
 // 🕹️ arcade: walk up to a machine (from anywhere in the village), face it, then the live game starts that mini game
@@ -676,8 +794,88 @@ return { me, held, C, R,
   hasRoom: id => !!(LOTS.find(l => l.id === id) || {}).room,
   lotTop: id => { const L = LOTS.find(l => l.id === id); return !L ? 0 : hasHouse(L) && !(L.stage === 2 && L.building) ? (L.y + 3) * T - (isBig(L) ? 130 : 98) : (L.y + 1) * T - 4; },
   fx: { burst: (x, y, n, o) => fxBurst(x, y, n, o), add: o => fxAdd(o), ring: (x, y, c) => fxRing(x, y, c) }, get SC() { return SC; }, NPCS, F, BAG, PLOTS: () => PLOTS, rideCard, friendsCard, hud,
-  get LIVE() { return LIVE && LIVEO; }, doAct, giveOrder, tagRects: () => TAGR };"""
+  get LIVE() { return LIVE && LIVEO; }, doAct, giveOrder, tagRects: () => TAGR,
+  // 🌲 the forest scene (skills phase 2): village.js opens the gate, places forage, runs fishing and tree shaking
+  forest: { get room() { return FOREST; }, get spots() { return FSPOTS; }, get trees() { return FTREES; }, get cells() { return FCELLS; }, gate: [-2, 9],
+    here: () => !!scene && scene.kind === 'forest', enter() { closeCard(); warp(FOREST.entry); me.dir = 'up'; }, leave() { if (scene && scene.kind === 'forest') { closeCard(); warp(FOREST.out); me.dir = 'right'; } },
+    tapTile: (x, y) => useHit(pick((x + .5) * T, (y + .5) * T)),   // tests: tap a world tile like a finger would
+    // tests: every tappable thing (scene, kind, box) and the ones another thing's box hides at their centre
+    taps: () => TAPS.map(A => ({ sc: A.sc ? A.sc.kind || A.sc.key || 'room' : 'village', k: Object.keys(A.hit)[0], box: [A.x0, A.y0, A.x1, A.y1].map(v => Math.round(v)) })),
+    tapHidden: () => TAPS.filter(A => { const cx = (A.x0 + A.x1) / 2, cy = (A.y0 + A.y1) / 2;
+      return TAPS.some(B => B !== A && B.sc === A.sc && B.z > A.z && cx >= B.x0 && cx < B.x1 && cy >= B.y0 && cy < B.y1); }).map(A => Object.keys(A.hit)[0] + ' @' + Math.floor(A.x0 / T) + ',' + Math.floor(A.y0 / T))
+      .concat(PLOTS.filter(p => TAPS.some(B => !B.sc && (p.x + .5) * T >= B.x0 && (p.x + .5) * T < B.x1 && (p.y + .5) * T >= B.y0 && (p.y + .5) * T < B.y1)).map(p => 'plot @' + p.x + ',' + p.y)),
+    findsAt(x, y) { const z = FZ(x - FX0, y - FY0); return z && z.finds.length ? z.finds : null; },
+    zoneAt: (x, y) => (FZ(x - FX0, y - FY0) || {}).id || '',
+    closedReach() { const { seen } = mapCheck({ x0: FX0, y0: FY0, w: FW, h: FH, blocked: (x, y) => !!blk(x, y), entry: FOREST.entry, points: [] });
+      return FL.closed.filter(([x, y]) => seen.has((FX0 + x) + ',' + (FY0 + y))); },
+    get mine() { return { x: FX0 + FL.mine.x + 4.5, y: FY0 + FL.mine.y, stand: [FX0 + FL.mine.stand[0], FY0 + FL.mine.stand[1]] }; },
+    points: () => [...FSPOTS.map(s => ({ id: 'spot ' + s.id, x: s.x, y: s.y })), ...FTREES.map((t, i) => ({ id: 'tree ' + i, x: t.x, y: t.y + 1 })),
+      { id: 'mine', x: FX0 + FL.mine.stand[0], y: FY0 + FL.mine.stand[1] }, { id: 'door', x: FOREST.entry[0], y: FOREST.entry[1] }],
+    check() { return mapCheck({ x0: FX0, y0: FY0, w: FW, h: FH, blocked: (x, y) => !!blk(x, y), entry: FOREST.entry, points: this.points() }).bad; },
+    // a check on made-up data (tests): rows of text, '#' blocked; points [{ id, x, y }]
+    checkGrid(rows, entry, points) { return mapCheck({ x0: 0, y0: 0, w: rows[0].length, h: rows.length, blocked: (x, y) => rows[y][x] === '#', entry, points }).bad; },
+    dump() { const R = f => { const o = []; for (let y = FY0 - 1; y <= FY0 + FH + 1; y++) { let r = ''; for (let x = FX0 - 1; x <= FX0 + FW; x++) r += String(f(x, y) ?? '-'); o.push(r); } return o; };   // tests: the forest's grid as text
+      return { g: R(gAt), b: R(blk), spots: FSPOTS, trees: FTREES, cells: FCELLS }; },
+    walk(c, cb) { closeCard(); me.after = null; travel(me, c, cb || null); }, face(d) { me.dir = d; }, say: (t, ms) => say(me, t, ms || 1200, true) } };"""
+# 3 Dec 2026: TAPS — everything you can tap in the world is ONE list, filled at the end of buildWorld (one line per thing:
+# its scene, a box in world px, and the hit it gives). pick() takes the front-most box (largest z = drawn last) after the
+# people; plots and house lots stay live checks (they change while you play). New tappable thing = one more line here.
+TAPS_JS = r"""
+  // ---- what you can tap (TAPS): scene (null = village), box in world px, the hit useHit() acts on; z = front-most wins ----
+  TAPS = [];
+  const tapOn = (sc, x0, y0, x1, y1, hit, z = y1) => TAPS.push({ sc, x0, y0, x1, y1, z, hit }),
+    tileTap = (sc, x, y, up, hit) => tapOn(sc, x * T, y * T - up, (x + 1) * T, (y + 1) * T, hit);
+  // village
+  tapOn(null, -3 * T, 7 * T - 8, -T, 12 * T, { fgate: 1 });                                     // the forest gate arch
+  tapOn(null, TOWER.x * T, 0, (TOWER.x + TOWER.w) * T, 7 * T + 4, { tower: 1 });                 // the office tower
+  tileTap(null, BOARD[0], BOARD[1], 12, { board: 1 });                                          // the notice board
+  for (const B of BUILDINGS) tapOn(null, B.x * T, B.y * T - 8, (B.x + B.w) * T, (B.y + B.h) * T, { enter: B.room });   // houses with a room
+  tapOn(null, 36 * T, 35.3 * T, 39.5 * T, 39 * T, { shop: 1 });                                  // seed shop
+  tapOn(null, 40 * T, 36.4 * T, 43 * T, 39 * T, { orders: 1 });                                  // order board
+  tapOn(null, 35 * T, 39.2 * T, 36 * T, 41 * T, { chest: 1 });                                   // farm chest
+  // arcade hall: cabinets, trophy, gacha, party door, game list
+  for (const r of ROOMS) if (r.mach) { for (const M of r.mach) tileTap(r, M.x, M.y, 13, { mach: M });
+    tileTap(r, ...r.board, 13, { arank: 1 }); tileTap(r, ...r.gacha, 13, { gacha: 1 }); tileTap(r, ...r.party, 13, { party: 1 }); tileTap(r, ...r.alist, 13, { alist: 1 }); }
+  // forest: the way out, shake/chop trees (trunk + crown), fishing spots, the mine mouth
+  tapOn(FOREST, (FOREST.door[0] - 1) * T, (FOREST.door[1] - 1) * T, (FOREST.door[0] + 3) * T, (FOREST.door[1] + 1) * T, { fgate: 1 });
+  FTREES.forEach((t, i) => tapOn(FOREST, t.x * T - 6, (t.y - 2) * T, (t.x + 1) * T + 6, (t.y + 1) * T, { ftree: i + 1 }, t.y * T + 14));
+  FSPOTS.forEach(s => tileTap(FOREST, s.x, s.y, 0, { fspot: s.id }));
+  tapOn(FOREST, (FX0 + FL.mine.x + 4) * T, (FY0 + FL.mine.y + 2) * T, (FX0 + FL.mine.x + 6) * T, (FY0 + FL.mine.y + 4) * T, { fmine: 1 });
+"""
+rep("\n}\nbuildWorld();\n", TAPS_JS + "}\nbuildWorld();\n")
+s = s.replace("let T, VC,", "let TAPS, T, VC,", 1)
+i0 = s.index("function pick(wx, wy) {"); i1 = s.index("\nconst worldAt", i0)
+old_pick = s[i0:i1]
+keep_lots = old_pick[old_pick.index("  const pcx = Math.floor(wx / T)"):]
+keep_lots = keep_lots.replace("  if (wx >= 36 * T && wx < 39.5 * T && wy >= 35.3 * T && wy < 39 * T) return { shop: 1 };\n", "") \
+                     .replace("  if (wx >= 40 * T && wx < 43 * T && wy >= 36.4 * T && wy < 39 * T) return { orders: 1 };\n", "") \
+                     .replace("  if (wx >= 35 * T && wx < 36 * T && wy >= 39.2 * T && wy < 41 * T) return { chest: 1 };\n", "")
+assert 'shop' not in keep_lots and 'LOTS' in keep_lots, keep_lots[:200]
+s = s[:i0] + ("function pick(wx, wy) {\n"
+  "  for (const N of NPCS) if (sceneOf(cellOf(N.P)) === scene && Math.abs(N.P.px - wx) < 10 && wy > N.P.py - 30 && wy < N.P.py + 4) return { npc: N };\n"
+  "  let best = null; for (const A of TAPS) if (A.sc === scene && wx >= A.x0 && wx < A.x1 && wy >= A.y0 && wy < A.y1 && (!best || A.z > best.z)) best = A;   // front-most\n"
+  "  if (best) return best.hit;\n"
+  "  if (scene) return null;\n") + keep_lots + s[i1:]
+assert old_pick.count("return { npc: N }") == 1
+rep("  if (hit?.tower) return (H.tower(), true);",
+    "  if (hit?.fgate) return (H.forestGate && H.forestGate(), true);\n"
+    "  if (hit?.ftree) return (H.forestTree && H.forestTree(hit.ftree - 1), true);\n"
+    "  if (hit?.fspot) return !!(H.forestSpot && H.forestSpot(hit.fspot));   // locked spot: just walk there\n"
+    "  if (hit?.fmine) return (H.forestMine && H.forestMine(), true);\n"
+    "  if (hit?.tower) return (H.tower(), true);")
+c0 = s.index("cv.style.cursor = CUR[h?.npc ? 'talk' : "); c1 = s.index("]; });", c0)
+s = s[:c0] + "cv.style.cursor = CUR[h?.npc ? 'talk' : h?.enter || h?.fgate || h?.party ? 'door' : h ? 'hand' : 'arrow'" + s[c1:]
+rep("tower: ['🏢', 'ตึก'], lot: ['🏠', 'บ้าน'] };", "tower: ['🏢', 'ตึก'], lot: ['🏠', 'บ้าน'],\n  fgate: ['🚪', 'ประตู'], ftree: ['🌳', 'ต้นไม้'], fspot: ['🎣', 'ตกปลา'], fmine: ['⛏️', 'เหมือง'] };")
+# the 🎒 bag also shows what you gathered in the forest (forest.js keeps that basket; tap to open it)
+rep("    <div class=\"info\">${x ? `<b>${itemName(x.id)}",
+    "    ${H.bagExtra ? H.bagExtra() : ''}\n    <div class=\"info\">${x ? `<b>${itemName(x.id)}")
+rep("  card.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.a === 'x') { bagPick = -1; return closeCard(); }\n    if (b.dataset.a === 'hot')",
+    "  card.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.a === 'x') { bagPick = -1; return closeCard(); }\n    if (b.dataset.a === 'fxbag') { bagPick = -1; closeCard(); return H.fxBag && H.fxBag(); }\n    if (b.dataset.a === 'hot')")
 s = s.replace("@@API@@", API)
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from forest_layout import compile_layout
+assert s.count('@@FL@@') == 1
+s = s.replace('@@FL@@', json.dumps(compile_layout(), separators=(',', ':')))
 
 out = "// GENERATED by _test/gen_village_world.py from _test/village-cozy-big.html — the live village engine (map, rooms, NPCs, rides, community farm).\n" \
       "// Rendered in a shadow root inside .vil-wrap; village.js passes the hooks H (lots, presence, pets, jobs, coins) and draws its pills on #ov.\n" \
