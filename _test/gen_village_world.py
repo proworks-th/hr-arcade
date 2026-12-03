@@ -198,8 +198,9 @@ function mapCheck(o) { const bad = [], seen = new Set([o.entry.join()]), q = [o.
       g.fillStyle = '#c0392b'; g.fillRect(X + n * T / 2 - 3, Y + 7, 6, 5); }); }
   // bamboo clumps in the bamboo zones (blocking, like trees)
   for (const z of FL.zones) if (z.look === 'bamboo') rect(z.box[0], z.box[1], z.box[2], z.box[3], (lx, ly) => { const x = FX0 + lx, y = FY0 + ly;
-    if (lg(lx, ly) !== 1 || lb(lx, ly) || hashXY(x + 5, y + 9) > .55) return;
-    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (lg(lx + dx, ly + dy) !== 1 || (dx || dy) && lb(lx + dx, ly + dy)) return;
+    // every other row and column (open lanes between, so nothing gets walled in), most of them filled, off the paths
+    if ((lx - z.box[0]) % 2 || (ly - z.box[1]) % 2 || lg(lx, ly) !== 1 || lb(lx, ly) || hashXY(x + 5, y + 9) > .85) return;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (lg(lx + dx, ly + dy) !== 1) return;
     setBlk(x, y, 1); const h = hashXY(x, y + 3);
     add(y * T + 14, g => { const bx = x * T, by = y * T + 15; for (let i = 0; i < 4; i++) { const sx = bx + 2 + i * 3 + (i & 1), ht = 26 + ((h * 50 + i * 7) | 0) % 12;
       g.fillStyle = O; g.fillRect(sx - 1, by - ht - 1, 4, ht + 1); g.fillStyle = i & 1 ? '#7fbf45' : '#5f9f35'; g.fillRect(sx, by - ht, 2, ht);

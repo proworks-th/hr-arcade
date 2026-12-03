@@ -87,6 +87,10 @@ const Forest = (() => {
     const r = rng(+d.replace(/-/g, '') % 2147483646 + 7), cells = W.forest.cells.slice(); finds = [];
     for (let i = 0; i < 3; i++) r();
     const pool = Object.keys(FOR).filter(id => FOR[id][2]), tw = pool.reduce((s, id) => s + FOR[id][2], 0);
+    if (W.forest.zoneAt) {   // one find in each zone first (its own item), then the rest anywhere
+      const zs = [...new Set(cells.map(([x, y]) => W.forest.findsAt(x, y) ? W.forest.zoneAt(x, y) : '').filter(Boolean))];
+      for (const z of zs) { const zc = cells.filter(([x, y]) => W.forest.zoneAt(x, y) === z); if (!zc.length) continue; const [x, y] = zc[Math.floor(r() * zc.length)], zf = W.forest.findsAt(x, y);
+        cells.splice(cells.findIndex(c => c[0] === x && c[1] === y), 1); finds.push({ i: finds.length, x, y, id: zf[Math.floor(r() * zf.length)] }); } }
     while (finds.length < FINDS && cells.length) { const [x, y] = cells.splice(Math.floor(r() * cells.length), 1)[0];
       if (!finds.every(f => Math.hypot(f.x - x, f.y - y) > 5)) continue;
       let q = r() * tw, id = pool[0]; for (const k of pool) { q -= FOR[k][2]; if (q < 0) { id = k; break; } }

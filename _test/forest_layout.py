@@ -44,7 +44,7 @@ LAYOUT = {
     # zones: look (decor), trees (scatter density here), chop (trees here can be chopped even off the path),
     # finds (forage items that show up here most of the time)
     'zones': [
-        {'id': 'bamboo', 'name': 'ดงไผ่', 'box': (2, 23, 7, 33), 'look': 'bamboo', 'trees': 0, 'finds': ['nor']},
+        {'id': 'bamboo', 'name': 'ดงไผ่', 'box': (2, 30, 14, 34), 'look': 'bamboo', 'trees': 0, 'finds': ['nor']},
         {'id': 'meadow', 'name': 'ทุ่งดอกไม้', 'box': (16, 15, 21, 23), 'look': 'flowers', 'trees': 0, 'finds': ['dok']},
         {'id': 'grove', 'name': 'ดงร่มไม้', 'box': (26, 15, 35, 24), 'look': 'grove', 'trees': .34, 'chop': 1, 'finds': ['hed']},
     ],
