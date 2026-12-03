@@ -1640,6 +1640,8 @@ const Village = (() => {
     forestGate() { if (typeof Forest !== 'undefined') Forest.tap({ fx: 'gate' }); },
     bagExtra() { return typeof Forest !== 'undefined' && Forest.bagStrip ? Forest.bagStrip() : ''; },   // forest finds shown in the 🎒 bag
     fxBag() { if (typeof Forest !== 'undefined') Forest.bag(); },
+    forestSpot(id) { if (typeof Forest === 'undefined' || !Forest.fishOpen()) return false; Forest.tap({ fx: 'spot', id }); return true; },   // fishing spot tapped (locked = just walk)
+    forestMine() { if (typeof Forest !== 'undefined') Forest.tap({ fx: 'proj' }); },
     forestTree(i) { if (typeof Forest !== 'undefined') Forest.tap({ fx: 'tree', i }); },   // a forest tree sprite tapped: same as its pill   // the gate arch / the forest's way out, tapped in the world
     tap(x, y) { const px = x * dpr, py = y * dpr, h = hits.slice().reverse().find(r => px >= r.l && px <= r.l + r.w && py >= r.t && py <= r.t + r.h); if (!h) return false; act(h.hit); return true; },
     visible: () => visible(), typing: e => typing(e),

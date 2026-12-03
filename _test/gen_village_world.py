@@ -799,6 +799,11 @@ return { me, held, C, R,
   forest: { get room() { return FOREST; }, get spots() { return FSPOTS; }, get trees() { return FTREES; }, get cells() { return FCELLS; }, gate: [-2, 9],
     here: () => !!scene && scene.kind === 'forest', enter() { closeCard(); warp(FOREST.entry); me.dir = 'up'; }, leave() { if (scene && scene.kind === 'forest') { closeCard(); warp(FOREST.out); me.dir = 'right'; } },
     tapTile: (x, y) => useHit(pick((x + .5) * T, (y + .5) * T)),   // tests: tap a world tile like a finger would
+    // tests: every tappable thing (scene, kind, box) and the ones another thing's box hides at their centre
+    taps: () => TAPS.map(A => ({ sc: A.sc ? A.sc.kind || A.sc.key || 'room' : 'village', k: Object.keys(A.hit)[0], box: [A.x0, A.y0, A.x1, A.y1].map(v => Math.round(v)) })),
+    tapHidden: () => TAPS.filter(A => { const cx = (A.x0 + A.x1) / 2, cy = (A.y0 + A.y1) / 2;
+      return TAPS.some(B => B !== A && B.sc === A.sc && B.z > A.z && cx >= B.x0 && cx < B.x1 && cy >= B.y0 && cy < B.y1); }).map(A => Object.keys(A.hit)[0] + ' @' + Math.floor(A.x0 / T) + ',' + Math.floor(A.y0 / T))
+      .concat(PLOTS.filter(p => TAPS.some(B => !B.sc && (p.x + .5) * T >= B.x0 && (p.x + .5) * T < B.x1 && (p.y + .5) * T >= B.y0 && (p.y + .5) * T < B.y1)).map(p => 'plot @' + p.x + ',' + p.y)),
     findsAt(x, y) { const z = FZ(x - FX0, y - FY0); return z && z.finds.length ? z.finds : null; },
     zoneAt: (x, y) => (FZ(x - FX0, y - FY0) || {}).id || '',
     closedReach() { const { seen } = mapCheck({ x0: FX0, y0: FY0, w: FW, h: FH, blocked: (x, y) => !!blk(x, y), entry: FOREST.entry, points: [] });
@@ -812,14 +817,55 @@ return { me, held, C, R,
     dump() { const R = f => { const o = []; for (let y = FY0 - 1; y <= FY0 + FH + 1; y++) { let r = ''; for (let x = FX0 - 1; x <= FX0 + FW; x++) r += String(f(x, y) ?? '-'); o.push(r); } return o; };   // tests: the forest's grid as text
       return { g: R(gAt), b: R(blk), spots: FSPOTS, trees: FTREES, cells: FCELLS }; },
     walk(c, cb) { closeCard(); me.after = null; travel(me, c, cb || null); }, face(d) { me.dir = d; }, say: (t, ms) => say(me, t, ms || 1200, true) } };"""
-# 3 Dec 2026: the forest gate arch (village) and the forest's way out are tappable like a door, not only their signs
-rep("  if (scene) return null;\n  if (wx >= TOWER.x * T",
-    "  if (scene && scene.kind === 'forest') { const cx = Math.floor(wx / T), cy = Math.floor(wy / T); if (cx >= FOREST.door[0] - 1 && cx <= FOREST.door[0] + 2 && cy >= FOREST.door[1] - 1 && cy <= FOREST.door[1]) return { fgate: 1 };\n"
-    "    for (let i = FTREES.length - 1; i >= 0; i--) { const t = FTREES[i]; if (wx >= t.x * T - 6 && wx < t.x * T + T + 6 && wy >= t.y * T - 2 * T && wy < t.y * T + T) return { ftree: i + 1 }; } }   // a shake/chop tree: trunk + crown\n"
-    "  if (scene) return null;\n  if (wx >= -3 * T && wx < -T && wy >= 7 * T - 8 && wy < 12 * T) return { fgate: 1 };   // the forest gate arch\n  if (wx >= TOWER.x * T")
-rep("  if (hit?.tower) return (H.tower(), true);", "  if (hit?.fgate) return (H.forestGate && H.forestGate(), true);\n  if (hit?.ftree) return (H.forestTree && H.forestTree(hit.ftree - 1), true);\n  if (hit?.tower) return (H.tower(), true);")
-rep("h?.enter ? 'door'", "h?.enter || h?.fgate ? 'door'")
-rep("h?.mach || h?.arank", "h?.ftree || h?.mach || h?.arank")
+# 3 Dec 2026: TAPS — everything you can tap in the world is ONE list, filled at the end of buildWorld (one line per thing:
+# its scene, a box in world px, and the hit it gives). pick() takes the front-most box (largest z = drawn last) after the
+# people; plots and house lots stay live checks (they change while you play). New tappable thing = one more line here.
+TAPS_JS = r"""
+  // ---- what you can tap (TAPS): scene (null = village), box in world px, the hit useHit() acts on; z = front-most wins ----
+  TAPS = [];
+  const tapOn = (sc, x0, y0, x1, y1, hit, z = y1) => TAPS.push({ sc, x0, y0, x1, y1, z, hit }),
+    tileTap = (sc, x, y, up, hit) => tapOn(sc, x * T, y * T - up, (x + 1) * T, (y + 1) * T, hit);
+  // village
+  tapOn(null, -3 * T, 7 * T - 8, -T, 12 * T, { fgate: 1 });                                     // the forest gate arch
+  tapOn(null, TOWER.x * T, 0, (TOWER.x + TOWER.w) * T, 7 * T + 4, { tower: 1 });                 // the office tower
+  tileTap(null, BOARD[0], BOARD[1], 12, { board: 1 });                                          // the notice board
+  for (const B of BUILDINGS) tapOn(null, B.x * T, B.y * T - 8, (B.x + B.w) * T, (B.y + B.h) * T, { enter: B.room });   // houses with a room
+  tapOn(null, 36 * T, 35.3 * T, 39.5 * T, 39 * T, { shop: 1 });                                  // seed shop
+  tapOn(null, 40 * T, 36.4 * T, 43 * T, 39 * T, { orders: 1 });                                  // order board
+  tapOn(null, 35 * T, 39.2 * T, 36 * T, 41 * T, { chest: 1 });                                   // farm chest
+  // arcade hall: cabinets, trophy, gacha, party door, game list
+  for (const r of ROOMS) if (r.mach) { for (const M of r.mach) tileTap(r, M.x, M.y, 13, { mach: M });
+    tileTap(r, ...r.board, 13, { arank: 1 }); tileTap(r, ...r.gacha, 13, { gacha: 1 }); tileTap(r, ...r.party, 13, { party: 1 }); tileTap(r, ...r.alist, 13, { alist: 1 }); }
+  // forest: the way out, shake/chop trees (trunk + crown), fishing spots, the mine mouth
+  tapOn(FOREST, (FOREST.door[0] - 1) * T, (FOREST.door[1] - 1) * T, (FOREST.door[0] + 3) * T, (FOREST.door[1] + 1) * T, { fgate: 1 });
+  FTREES.forEach((t, i) => tapOn(FOREST, t.x * T - 6, (t.y - 2) * T, (t.x + 1) * T + 6, (t.y + 1) * T, { ftree: i + 1 }, t.y * T + 14));
+  FSPOTS.forEach(s => tileTap(FOREST, s.x, s.y, 0, { fspot: s.id }));
+  tapOn(FOREST, (FX0 + FL.mine.x + 4) * T, (FY0 + FL.mine.y + 2) * T, (FX0 + FL.mine.x + 6) * T, (FY0 + FL.mine.y + 4) * T, { fmine: 1 });
+"""
+rep("\n}\nbuildWorld();\n", TAPS_JS + "}\nbuildWorld();\n")
+s = s.replace("let T, VC,", "let TAPS, T, VC,", 1)
+i0 = s.index("function pick(wx, wy) {"); i1 = s.index("\nconst worldAt", i0)
+old_pick = s[i0:i1]
+keep_lots = old_pick[old_pick.index("  const pcx = Math.floor(wx / T)"):]
+keep_lots = keep_lots.replace("  if (wx >= 36 * T && wx < 39.5 * T && wy >= 35.3 * T && wy < 39 * T) return { shop: 1 };\n", "") \
+                     .replace("  if (wx >= 40 * T && wx < 43 * T && wy >= 36.4 * T && wy < 39 * T) return { orders: 1 };\n", "") \
+                     .replace("  if (wx >= 35 * T && wx < 36 * T && wy >= 39.2 * T && wy < 41 * T) return { chest: 1 };\n", "")
+assert 'shop' not in keep_lots and 'LOTS' in keep_lots, keep_lots[:200]
+s = s[:i0] + ("function pick(wx, wy) {\n"
+  "  for (const N of NPCS) if (sceneOf(cellOf(N.P)) === scene && Math.abs(N.P.px - wx) < 10 && wy > N.P.py - 30 && wy < N.P.py + 4) return { npc: N };\n"
+  "  let best = null; for (const A of TAPS) if (A.sc === scene && wx >= A.x0 && wx < A.x1 && wy >= A.y0 && wy < A.y1 && (!best || A.z > best.z)) best = A;   // front-most\n"
+  "  if (best) return best.hit;\n"
+  "  if (scene) return null;\n") + keep_lots + s[i1:]
+assert old_pick.count("return { npc: N }") == 1
+rep("  if (hit?.tower) return (H.tower(), true);",
+    "  if (hit?.fgate) return (H.forestGate && H.forestGate(), true);\n"
+    "  if (hit?.ftree) return (H.forestTree && H.forestTree(hit.ftree - 1), true);\n"
+    "  if (hit?.fspot) return !!(H.forestSpot && H.forestSpot(hit.fspot));   // locked spot: just walk there\n"
+    "  if (hit?.fmine) return (H.forestMine && H.forestMine(), true);\n"
+    "  if (hit?.tower) return (H.tower(), true);")
+c0 = s.index("cv.style.cursor = CUR[h?.npc ? 'talk' : "); c1 = s.index("]; });", c0)
+s = s[:c0] + "cv.style.cursor = CUR[h?.npc ? 'talk' : h?.enter || h?.fgate || h?.party ? 'door' : h ? 'hand' : 'arrow'" + s[c1:]
+rep("tower: ['🏢', 'ตึก'], lot: ['🏠', 'บ้าน'] };", "tower: ['🏢', 'ตึก'], lot: ['🏠', 'บ้าน'],\n  fgate: ['🚪', 'ประตู'], ftree: ['🌳', 'ต้นไม้'], fspot: ['🎣', 'ตกปลา'], fmine: ['⛏️', 'เหมือง'] };")
 # the 🎒 bag also shows what you gathered in the forest (forest.js keeps that basket; tap to open it)
 rep("    <div class=\"info\">${x ? `<b>${itemName(x.id)}",
     "    ${H.bagExtra ? H.bagExtra() : ''}\n    <div class=\"info\">${x ? `<b>${itemName(x.id)}")

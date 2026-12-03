@@ -748,6 +748,13 @@ def forest(page, base, shot):
         page.click('[data-view=village]')
     page.wait_for_function("Village._dbg.ready && Village._dbg.W && Village._dbg.W.forest && typeof Forest !== 'undefined'", timeout=8000)
     bad = []
+    # TAPS (3 Dec 2026): one list of everything tappable; none may hide another at its centre, no farm plot under a box,
+    # and each place has its kinds (village buildings/shop, arcade cabinets, forest door/trees/spots/mine)
+    tp = page.evaluate("(() => { const W = Village._dbg.W; return { hidden: W.forest.tapHidden(), taps: W.forest.taps() }; })()")
+    kinds = {(t['sc'], t['k']) for t in tp['taps']}
+    need = {('village', k) for k in ('fgate', 'tower', 'board', 'enter', 'shop', 'orders', 'chest')} | {('forest', k) for k in ('fgate', 'ftree', 'fspot', 'fmine')} | {('arcade', 'mach')}
+    if tp['hidden'] or not need <= kinds:
+        bad.append(['tappables', {'hidden': tp['hidden'], 'missing': sorted(need - kinds)}])
     # closed gate: tapping the arch itself (not only its pill) opens the project card (3 Dec 2026)
     page.evaluate("Village._dbg.W.warp([1, 9]); Village._dbg.W.forest.tapTile(-2, 10)")
     page.wait_for_timeout(900)
