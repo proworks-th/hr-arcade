@@ -9,37 +9,50 @@
 # Points (spots, mine, fire...) use the tile the player STANDS on to use them: the map check walks to those tiles.
 
 LAYOUT = {
-    'name': 'forest v1 (2 Dec 2026)',
+    'name': 'forest v2: loop trail + zones (3 Dec 2026, plan _test/maps/forest-plan.png)',
     'w': 46, 'h': 36, 'door': 23,
     'top': 1,                          # rows y < top are blocked (the far edge)
     'ground': [
-        ('rect', -1, 3, 46, 6, 6, 1),                      # the river, bank to bank
-        ('rect', 9, 7, 13, 7, 6, 1), ('rect', 31, 7, 34, 7, 6, 1),   # two bends
-        ('mask', 4, 17, ['..WWW..', '.WWWWW.', 'WWWWWWW', 'WWWWWWW', '.WWWWW.', '..WWW..'], 6, 1),   # the pond
-        ('rect', 23, 7, 23, 36, 0, 0),                     # main path from the gate to the river
-        ('rect', 23, 5, 23, 6, 7, 0),                      # the pier
-        ('rect', 15, 8, 30, 8, 0, 0), ('rect', 6, 8, 14, 8, 0, 0), ('rect', 35, 8, 40, 8, 0, 0),   # bank walk
-        ('rect', 12, 19, 22, 19, 0, 0),                    # west to the pond
-        ('rect', 24, 14, 40, 14, 0, 0), ('rect', 40, 13, 40, 13, 0, 0),   # east to the mine
-        ('rect', 26, 24, 31, 28, 0, 0), ('rect', 24, 26, 25, 26, 0, 0),   # camp clearing
-        ('rect', 36, 9, 44, 12, 3, 1),                     # mine cliff (closed until its project)
+        # the river: in from the top-left, down to the right edge; the pier's deep pool is part of it
+        ('line', [(-1, 5), (8, 6), (16, 6), (24, 8), (32, 9), (40, 10), (46, 11)], 3, 6, 1),
+        ('mask', 16, 3, ['..WWWWW..', '.WWWWWWW.', 'WWWWWWWWW', 'WWWWWWWWW', '.WWWWWWW.'], 6, 1),   # the deep pool off the pier
+        ('mask', 9, 16, ['..WWWW..', '.WWWWWW.', 'WWWWWWWW', 'WWWWWWWW', '.WWWWWW.', '..WWWW..'], 6, 1),   # the lily pond
+        ('rect', 19, 26, 27, 31, 0, 0),                    # camp clearing (Cooking, later)
+        ('rect', 23, 31, 24, 36, 0, 0),                    # in from the village gate
+        # the loop trail (2 wide): camp > bamboo > pond > river bank > pier > bridge > mine > grove > camp
+        ('line', [(19, 28), (6, 28), (6, 12), (14, 10), (24, 12), (34, 13), (36, 17), (39, 17), (39, 28), (27, 28)], 2, 0, 0),
+        ('line', [(23, 26), (23, 13)], 1, 0, 0),           # the middle shortcut
+        ('rect', 40, 17, 40, 17, 0, 0),                    # under the mine mouth
+        ('line', [(20, 11), (20, 8)], 2, 7, 0),            # the pier, out over the deep pool
+        ('line', [(30, 12), (30, 8)], 2, 7, 0),            # the bridge
+        ('rect', 28, 7, 31, 7, 1, 1),                      # rope across the far end: the north bank opens later
+        ('line', [(30, 6), (30, 1), (26, 1)], 1, 0, 0),    # a path on the far bank, for later
+        ('rect', 36, 13, 44, 16, 3, 1),                    # mine cliff (closed until its project)
     ],
     # fishing spots: stand here, face the water. kind deep = the pier's deep pool (better rod for its rare fish)
     'spots': [
-        {'id': 'pier', 'kind': 'deep', 'at': (23, 5), 'face': 'up'},
-        {'id': 'rw', 'kind': 'river', 'at': (11, 8), 'face': 'up'},
-        {'id': 're', 'kind': 'river', 'at': (33, 8), 'face': 'up'},
-        {'id': 'pe', 'kind': 'pond', 'at': (11, 19), 'face': 'left'},
-        {'id': 'pn', 'kind': 'pond', 'at': (7, 23), 'face': 'up'},
+        {'id': 'pier', 'kind': 'deep', 'at': (20, 8), 'face': 'up'},
+        {'id': 'rw', 'kind': 'river', 'at': (12, 8), 'face': 'up'},
+        {'id': 're', 'kind': 'river', 'at': (34, 11), 'face': 'up'},
+        {'id': 'pe', 'kind': 'pond', 'at': (8, 19), 'face': 'right'},
+        {'id': 'pn', 'kind': 'pond', 'at': (13, 22), 'face': 'up'},
     ],
-    'mine': {'at': (36, 9)},           # top-left of the 9x4 cliff face; the mouth is 4..6 across, you stand under it
-    'camp': {'fire': (28, 26), 'seats': [(29, 28), (30, 28)]},
-    'lilies': [(6.4, 19.2), (8.6, 20.6), (9.2, 18.4)],
+    'mine': {'at': (36, 13)},          # top-left of the 9x4 cliff face; the mouth is 4..6 across, you stand under it
+    'camp': {'fire': (23, 28), 'seats': [(21, 30), (25, 30), (21, 27)]},
+    'lilies': [(11.5, 17.5), (14.2, 18.6), (12.6, 20.4), (15.4, 20.1)],
+    'ropes': [(28, 7, 4)],             # x, y, length: posts and a rope where the way is closed for now
+    # zones: look (decor), trees (scatter density here), chop (trees here can be chopped even off the path),
+    # finds (forage items that show up here most of the time)
+    'zones': [
+        {'id': 'bamboo', 'name': 'ดงไผ่', 'box': (2, 23, 7, 33), 'look': 'bamboo', 'trees': 0, 'finds': ['nor']},
+        {'id': 'meadow', 'name': 'ทุ่งดอกไม้', 'box': (16, 15, 21, 23), 'look': 'flowers', 'trees': 0, 'finds': ['dok']},
+        {'id': 'grove', 'name': 'ดงร่มไม้', 'box': (26, 15, 35, 24), 'look': 'grove', 'trees': .34, 'chop': 1, 'finds': ['hed']},
+    ],
     # trees: a ring round the edge, a scatter that keeps paths, banks and spots clear (the rules live in the engine)
-    'ring': {'side_y0': 9, 'top_y': 2, 'top_step': 3, 'door_gap': 2},
-    'scatter': {'y0': 10, 'density': .16},
-    'forage_y0': 9,                    # forage cells only below this row (south of the river)
-    'zones': [],                       # names + boxes, for the plan picture only
+    'ring': {'side_y0': 8, 'top_y': 2, 'top_step': 3, 'door_gap': 2},
+    'scatter': {'y0': 1, 'density': .16},
+    'forage_y0': 0,                    # forage cells only below this row (and only where you can walk)
+    'closed': [(30, 3), (10, 2), (26, 1)],      # tiles that must NOT be reachable yet (the far bank)
 }
 
 MINE_W, MINE_H = 9, 4
@@ -71,7 +84,7 @@ def compile_layout(L=LAYOUT):
             ground.append(list(op[1:7]))
         elif k == 'line':
             _, pts, w, g, b = op
-            ground += [[x, y, x, y, g, b] for x, y in _line(pts, w)]
+            ground += [[x, y, x, y, g, b] for x, y in _line(pts, w) if -1 <= x <= W and -1 <= y <= H]   # lines may run off the edge
         elif k == 'mask':
             _, x0, y0, rows, g, b = op
             ground += [[x0 + i, y0 + j, x0 + i, y0 + j, g, b] for j, r in enumerate(rows) for i, c in enumerate(r) if c == 'W']
@@ -92,4 +105,7 @@ def compile_layout(L=LAYOUT):
         'camp': {'fire': list(L['camp']['fire']), 'seats': [list(p) for p in L['camp']['seats']]},
         'lilies': [list(p) for p in L['lilies']],
         'ring': L['ring'], 'scatter': L['scatter'], 'forage_y0': L['forage_y0'],
+        'zones': [{'id': z['id'], 'box': list(z['box']), 'look': z.get('look', ''), 'trees': z.get('trees'), 'chop': z.get('chop', 0),
+                   'finds': z.get('finds', [])} for z in L.get('zones', [])],
+        'ropes': [list(r) for r in L.get('ropes', [])], 'closed': [list(c) for c in L.get('closed', [])],
     }

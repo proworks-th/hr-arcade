@@ -90,6 +90,7 @@ const Forest = (() => {
     while (finds.length < FINDS && cells.length) { const [x, y] = cells.splice(Math.floor(r() * cells.length), 1)[0];
       if (!finds.every(f => Math.hypot(f.x - x, f.y - y) > 5)) continue;
       let q = r() * tw, id = pool[0]; for (const k of pool) { q -= FOR[k][2]; if (q < 0) { id = k; break; } }
+      const zf = W.forest.findsAt && W.forest.findsAt(x, y); if (zf && r() < .7) id = zf[Math.floor(r() * zf.length)];   // the zone's own find most of the time
       finds.push({ i: finds.length, x, y, id }); }
     return finds;
   }
@@ -252,6 +253,10 @@ const Forest = (() => {
       if (scn !== W.forest.room) return;
       const me = V.me(), got = fx().fp, bob = Math.sin(t * 3), ctx = B.ctx, S = B.S();
       ctx.font = `${11 * S}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      if (fishOpen()) for (const s of W.forest.spots) { if (F && F.s === s) continue;   // fish rings on the water in front of each open spot
+        const [dx, dy] = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }[s.face] || [0, -1], wx = B.sx((s.x + dx + .5) * 16), wy = B.sy((s.y + dy + .55) * 16);
+        for (let k = 0; k < 2; k++) { const ph = (t * .55 + k * .5 + (s.x % 5) * .13) % 1; ctx.strokeStyle = `rgba(255,255,255,${(.75 * (1 - ph)).toFixed(2)})`; ctx.lineWidth = 1.3 * S;
+          ctx.beginPath(); ctx.ellipse(wx, wy, (2 + ph * 6) * S, (1 + ph * 3) * S, 0, 0, 7); ctx.stroke(); } }
       for (const f of todayFinds()) if (!got.includes(f.i)) { const fx0 = B.sx((f.x + .5) * 16), fy0 = B.sy((f.y + .5) * 16) - bob * S;
         ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.beginPath(); ctx.ellipse(fx0, fy0 + 7 * S + bob * S, 5 * S, 1.8 * S, 0, 0, 7); ctx.fill();   // shadow + soft light spot so green finds show on grass
         ctx.fillStyle = 'rgba(255,250,220,.45)'; ctx.beginPath(); ctx.arc(fx0, fy0, 8.5 * S, 0, 7); ctx.fill();

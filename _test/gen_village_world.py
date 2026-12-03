@@ -153,6 +153,15 @@ const FX0 = RX0 + 8 * 16 + 2, FY0 = 3, FW = FL.w, FH = FL.h;
 const FOREST = { kind: 'forest', title: '🌲 ป่าริมหมู่บ้าน', x0: FX0, y0: FY0, w: FW, h: FH, out: [0, 9], door: [FX0 + FL.door, FY0 + FH], entry: [FX0 + FL.door, FY0 + FH - 1] };
 const inF = (x, y) => x >= FX0 - 1 && x <= FX0 + FW && y >= FY0 - 1 && y <= FY0 + FH + 1, atF = (x, y) => inF(x, y) ? gAt(x, y) : 1;
 const FSPOTS = [], FTREES = [], FCELLS = [], FPIER = [];
+const FZ = (lx, ly) => FL.zones.find(z => lx >= z.box[0] && ly >= z.box[1] && lx <= z.box[2] && ly <= z.box[3]) || null;   // zone of a local tile
+// zone decor painted with the ground: thick flowers in the meadow, mushrooms under the grove, tall grass on the river bank
+function fdecor(g, x, y) { const lx = x - FX0, ly = y - FY0; if (gAt(x, y) !== 1 || blk(x, y) || lx < 0 || ly < 0 || lx >= FW || ly >= FH) return;
+  const z = FZ(lx, ly), h = hashXY(x + 71, y + 13), X = x * T, Y = y * T;
+  if (z && z.look === 'flowers') { if (h < .8) flower(g, X + 2 + (h * 97 | 0) % 10, Y + 2 + (h * 53 | 0) % 8); if (h < .45) flower(g, X + 9 - (h * 31 | 0) % 6, Y + 9); return; }
+  if (z && z.look === 'grove') { g.fillStyle = 'rgba(20,60,30,.16)'; g.fillRect(X, Y, T, T);
+    if (h < .07) { const mx = X + 4 + (h * 400 | 0) % 8, my = Y + 6; g.fillStyle = '#f1e6d2'; g.fillRect(mx + 1, my + 3, 2, 3); g.fillStyle = '#b8693f'; g.fillRect(mx, my, 4, 3); g.fillStyle = '#e0a070'; g.fillRect(mx + 1, my, 1, 1); } return; }
+  let wet = false; for (let d = 1; d <= 2 && !wet; d++) for (const [dx, dy] of [[0, -d], [0, d], [-d, 0], [d, 0]]) if (gAt(x + dx, y + dy) === 6) wet = true;
+  if (wet && h < .5) { g.fillStyle = '#3f7f30'; const fx = X + 2 + (h * 120 | 0) % 11; g.fillRect(fx, Y + 6, 1, 7); g.fillRect(fx + 2, Y + 4, 1, 9); g.fillRect(fx + 4, Y + 7, 1, 6); g.fillStyle = '#6fbf4a'; g.fillRect(fx + 2, Y + 4, 1, 2); } }
 // map check (tests and the build): every point must sit inside the map, have its own id, stand on an open tile and be
 // reachable from the entry. o = { x0, y0, w, h, blocked(x, y), entry: [x, y], points: [{ id, x, y }] } → problems (text)
 function mapCheck(o) { const bad = [], seen = new Set([o.entry.join()]), q = [o.entry], ids = new Set();
@@ -169,7 +178,7 @@ function mapCheck(o) { const bad = [], seen = new Set([o.entry.join()]), q = [o.
   for (const [x0, y0, x1, y1, v, b] of FL.ground) rect(x0, y0, x1, y1, (x, y) => sg(x, y, v, b));   // river, pond, paths, pier, cliff ...
   // fishing spots: stand here, face the water
   for (const s of FL.spots) FSPOTS.push({ id: s.id, kind: s.kind, x: FX0 + s.x, y: FY0 + s.y, face: s.face });
-  for (const s of FSPOTS) { setG(s.x, s.y, gAt(s.x, s.y) === 7 ? 7 : 0); setBlk(s.x, s.y, 0); }
+  for (const s of FSPOTS) { if (gAt(s.x, s.y) === 6) setG(s.x, s.y, 0); setBlk(s.x, s.y, 0); }   // a spot on grass stays grass
   rect(0, 0, FW - 1, FH - 1, (x, y) => { if (lg(x, y) === 7) FPIER.push([FX0 + x, FY0 + y]); });   // boards drawn by groundOver
   // mine face, camp fire, pier posts, lily pads
   const MX = (FX0 + FL.mine.x) * T, MY0 = (FY0 + FL.mine.y) * T;
@@ -182,6 +191,20 @@ function mapCheck(o) { const bad = [], seen = new Set([o.entry.join()]), q = [o.
   add((FY0 + FL.camp.fire[1]) * T + 14, (g, t) => { const x = (FX0 + FL.camp.fire[0]) * T, y = (FY0 + FL.camp.fire[1]) * T; g.fillStyle = '#77746f'; for (let i = 0; i < 7; i++) { const a = i / 7 * 6.28; g.fillRect(x + 6 + Math.cos(a) * 6, y + 9 + Math.sin(a) * 4, 4, 3); }
     g.fillStyle = '#7a4a2c'; g.fillRect(x + 2, y + 8, 12, 3); g.fillRect(x + 5, y + 5, 3, 9); });
   for (const [x, y] of FL.camp.seats) ((x, y) => { setBlk(FX0 + x, FY0 + y, 1); add((FY0 + y) * T + 12, g => { g.fillStyle = O; g.fillRect((FX0 + x) * T, (FY0 + y) * T + 6, 16, 8); g.fillStyle = '#9d6a3f'; g.fillRect((FX0 + x) * T + 1, (FY0 + y) * T + 7, 14, 6); }); })(x, y);   // log seats
+  for (const [rx, ry, n] of FL.ropes) { for (let i = 0; i < n; i++) setBlk(FX0 + rx + i, FY0 + ry, 1);   // rope across a closed way: posts at the ends
+    add((FY0 + ry) * T + 13, g => { const X = (FX0 + rx) * T, Y = (FY0 + ry) * T; g.fillStyle = O; g.fillRect(X + 2, Y, 6, 15); g.fillRect(X + n * T - 8, Y, 6, 15);
+      g.fillStyle = '#8a5a36'; g.fillRect(X + 3, Y + 1, 4, 13); g.fillRect(X + n * T - 7, Y + 1, 4, 13); g.fillStyle = '#e8d3a0';
+      for (let k = 0; k <= (n * T - 10); k += 2) g.fillRect(X + 5 + k, Y + 5 + Math.round(Math.sin(k / (n * T - 10) * Math.PI) * 4), 2, 2);
+      g.fillStyle = '#c0392b'; g.fillRect(X + n * T / 2 - 3, Y + 7, 6, 5); }); }
+  // bamboo clumps in the bamboo zones (blocking, like trees)
+  for (const z of FL.zones) if (z.look === 'bamboo') rect(z.box[0], z.box[1], z.box[2], z.box[3], (lx, ly) => { const x = FX0 + lx, y = FY0 + ly;
+    if (lg(lx, ly) !== 1 || lb(lx, ly) || hashXY(x + 5, y + 9) > .55) return;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (lg(lx + dx, ly + dy) !== 1 || (dx || dy) && lb(lx + dx, ly + dy)) return;
+    setBlk(x, y, 1); const h = hashXY(x, y + 3);
+    add(y * T + 14, g => { const bx = x * T, by = y * T + 15; for (let i = 0; i < 4; i++) { const sx = bx + 2 + i * 3 + (i & 1), ht = 26 + ((h * 50 + i * 7) | 0) % 12;
+      g.fillStyle = O; g.fillRect(sx - 1, by - ht - 1, 4, ht + 1); g.fillStyle = i & 1 ? '#7fbf45' : '#5f9f35'; g.fillRect(sx, by - ht, 2, ht);
+      g.fillStyle = '#3f6f25'; for (let k = by - 6; k > by - ht; k -= 7) g.fillRect(sx, k, 2, 1);
+      g.fillStyle = '#8fd65a'; g.fillRect(sx + 2, by - ht + 3 + i, 4, 2); g.fillRect(sx - 4, by - ht + 8, 4, 2); } }, { shadow: [x * T + 8, y * T + 14, 7] }); });
   // trees: a line round the edge, a few north of the river, then a scatter that keeps paths, banks and spots clear
   const near = (lx, ly, d, f) => { for (let dy = -d; dy <= d; dy++) for (let dx = -d; dx <= d; dx++) if (f(lx + dx, ly + dy)) return true; return false; };
   const soft = (lx, ly) => lg(lx, ly) === 1 && !lb(lx, ly);
@@ -191,15 +214,17 @@ function mapCheck(o) { const bad = [], seen = new Set([o.entry.join()]), q = [o.
   for (let lx = 1; lx < FW; lx += RG.top_step) if (soft(lx, RG.top_y)) tree(FX0 + lx, FY0 + RG.top_y, hashXY(lx, RG.top_y) < .5 ? 'big' : 'mid');
   const spotNear = (lx, ly) => FSPOTS.some(s => Math.abs(s.x - FX0 - lx) <= 1 && Math.abs(s.y - FY0 - ly) <= 1);
   for (let ly = FL.scatter.y0; ly < FH - 2; ly++) for (let lx = 2; lx < FW - 2; lx++) {
-    if (!soft(lx, ly) || !soft(lx, ly + 1) || hashXY(lx + 300, ly) > FL.scatter.density || spotNear(lx, ly)) continue;
+    const zn = FZ(lx, ly), dens = zn && zn.trees != null ? zn.trees : FL.scatter.density;
+    if (!soft(lx, ly) || !soft(lx, ly + 1) || hashXY(lx + 300, ly) > dens || spotNear(lx, ly)) continue;
     if (near(lx, ly, 1, (x, y) => lg(x, y) !== 1) || near(lx, ly, 1, (x, y) => lb(x, y) && lg(x, y) === 1)) continue;   // off paths and water, not touching another tree
-    const h = hashXY(lx, ly + 500); tree(FX0 + lx, FY0 + ly, h < .55 ? 'big' : h < .85 ? 'mid' : 'sap');
-    if (h < .85 && near(lx, ly, 2, (x, y) => lg(x, y) === 0)) FTREES.push({ x: FX0 + lx, y: FY0 + ly, k: h < .55 ? 'big' : 'mid' }); }
+    const h = hashXY(lx, ly + 500) * (zn && zn.chop ? .8 : 1); tree(FX0 + lx, FY0 + ly, h < .55 ? 'big' : h < .85 ? 'mid' : 'sap');
+    if (h < .85 && (zn && zn.chop || near(lx, ly, 2, (x, y) => lg(x, y) === 0))) FTREES.push({ x: FX0 + lx, y: FY0 + ly, k: h < .55 ? 'big' : 'mid' }); }
   // what you can reach from the gate (flood fill; walkable() is not defined yet while the world builds)
   const { seen } = mapCheck({ x0: FX0, y0: FY0, w: FW, h: FH, blocked: (x, y) => !!blk(x, y), entry: FOREST.entry, points: [] });
   FTREES.splice(0, FTREES.length, ...FTREES.filter(t => seen.has(t.x + ',' + (t.y + 1))).sort((a, b) => hashXY(a.x, a.y) - hashXY(b.x, b.y)).slice(0, 12));
   for (const k of seen) { const [x, y] = k.split(',').map(Number), lx = x - FX0, ly = y - FY0;
     if (lg(lx, ly) === 1 && ly > FL.forage_y0 && ly < FH - 3 && !near(lx, ly, 1, (a, b) => lg(a, b) === 6) && !spotNear(lx, ly) && !FTREES.some(t => t.x === x && t.y + 1 === y)) FCELLS.push([x, y]); } }
+for (const z of FL.zones) if (z.finds.length && !FCELLS.some(([x, y]) => (FZ(x - FX0, y - FY0) || {}).id === z.id)) console.warn('forest: no forage cells in zone', z.id);
 // the gate at the west end of the main road (border tiles x -2, y 8–11): two posts, a beam with leaves
 add(11 * T + 14, g => { const X = -2 * T, f = (a, b, w, h, c) => { g.fillStyle = c; g.fillRect(X + a, b, w, h); };
   for (const py of [8, 11]) { f(4, py * T - 16, 8, 30, O); f(5, py * T - 15, 6, 28, '#8a5a36'); f(5, py * T - 15, 2, 28, '#a8703f'); }
@@ -212,7 +237,7 @@ rep("gr = (x, y) => x < -VM || y < -VM || x >= VC + VM || y >= VR + VM || at(x, 
     "gr = (x, y) => (at === tileV && (x < -VM || y < -VM || x >= VC + VM || y >= VR + VM)) || at(x, y) === 1 || at(x, y) === 6;")
 rep("rnd() < (y > 11 && y < 33 && x > 48 ? .3 : .12)", "rnd() < (y > 11 && y < 33 && x > 48 && x < VC ? .3 : .12)")
 rep("  RS = keep; groundOver(g, X0 * T,",
-    "  for (let y = Math.max(Y0, FY0 - 1); y < Math.min(Y0 + CHUNK, FY0 + FH + 2); y++) for (let x = Math.max(X0, FX0 - 1); x < Math.min(X0 + CHUNK, FX0 + FW + 1); x++) { RS = 1 + Math.floor(hashXY(x, y) * 2147483645); groundTile(g, x, y, atF, blk); }\n"
+    "  for (let y = Math.max(Y0, FY0 - 1); y < Math.min(Y0 + CHUNK, FY0 + FH + 2); y++) for (let x = Math.max(X0, FX0 - 1); x < Math.min(X0 + CHUNK, FX0 + FW + 1); x++) { RS = 1 + Math.floor(hashXY(x, y) * 2147483645); groundTile(g, x, y, atF, blk); fdecor(g, x, y); }\n"
     "  RS = keep; groundOver(g, X0 * T,")
 rep("    g.drawImage(wt(id), x * T, y * T); }\n",
     "    g.drawImage(wt(id), x * T, y * T); }\n"
@@ -776,6 +801,10 @@ return { me, held, C, R,
   // 🌲 the forest scene (skills phase 2): village.js opens the gate, places forage, runs fishing and tree shaking
   forest: { get room() { return FOREST; }, get spots() { return FSPOTS; }, get trees() { return FTREES; }, get cells() { return FCELLS; }, gate: [-2, 9],
     here: () => !!scene && scene.kind === 'forest', enter() { closeCard(); warp(FOREST.entry); me.dir = 'up'; }, leave() { if (scene && scene.kind === 'forest') { closeCard(); warp(FOREST.out); me.dir = 'right'; } },
+    findsAt(x, y) { const z = FZ(x - FX0, y - FY0); return z && z.finds.length ? z.finds : null; },
+    zoneAt: (x, y) => (FZ(x - FX0, y - FY0) || {}).id || '',
+    closedReach() { const { seen } = mapCheck({ x0: FX0, y0: FY0, w: FW, h: FH, blocked: (x, y) => !!blk(x, y), entry: FOREST.entry, points: [] });
+      return FL.closed.filter(([x, y]) => seen.has((FX0 + x) + ',' + (FY0 + y))); },
     get mine() { return { x: FX0 + FL.mine.x + 4.5, y: FY0 + FL.mine.y, stand: [FX0 + FL.mine.stand[0], FY0 + FL.mine.stand[1]] }; },
     points: () => [...FSPOTS.map(s => ({ id: 'spot ' + s.id, x: s.x, y: s.y })), ...FTREES.map((t, i) => ({ id: 'tree ' + i, x: t.x, y: t.y + 1 })),
       { id: 'mine', x: FX0 + FL.mine.stand[0], y: FY0 + FL.mine.stand[1] }, { id: 'door', x: FOREST.entry[0], y: FOREST.entry[1] }],

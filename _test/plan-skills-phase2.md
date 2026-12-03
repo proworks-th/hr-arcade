@@ -5,6 +5,11 @@ questions taken at the drafted defaults (150k/200k/300k, 0.6 s + 0.02/level cap 
 main road). 3 Dec: axe chopping added (🪓 1,000 🪙, chop 2.4 s → 1.4 s with Foraging level, 🪵 ไม้ worth 10, tree rests
 2 min for everyone via rooms/_vil/trees, 30 chops a day) + camera at eye level. Deferred: forage spawns per player (same
 seed for everyone, not first-come), mine contents (phase 2c), Cooking (2b).
+3 Dec (branch forest-layout): the forest map is DATA in `_test/forest_layout.py` (one source; gen_village_world.py compiles
+it into FL, `_test/maps/plan_forest.py` draws forest-plan.png from it). Layout v2: loop trail, camp at the entrance, bamboo /
+meadow / shady grove zones (zone finds + chop trees), diagonal river with a deep pool + pier, bridge roped off (far bank for
+later), mine under a cliff. Map check: `forest.check()` (every stand tile open + reachable from the door), `closedReach()`,
+`checkGrid()` for made-up mistakes — all run in verify/run.py forest.
 Was: DRAFT for owner review. Builds on `prd-skills-dungeon.md` §6 phase 2, `plan-skills-phase1.md`, lessons in
 `references-gathering.md`. Owner decisions (2 Dec): separate map behind a gate · opened by village projects · Foraging +
 Fishing first (Mining with pickaxe tiers next, Cooking after).
