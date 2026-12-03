@@ -17,3 +17,9 @@ database (Firebase project `hr-arcade-ptr`, see `.github/workflows/ptr.yml`), so
 leaderboards or the office fund. Test there on a phone, then open one release PR from `ptr` into `main` (live).
 The PTR shows a top strip and a test-coins button; both exist only on the PTR host.
 
+
+## Every release has a "มีอะไรใหม่" popup
+
+Each release pull request (`ptr` into `main`) adds one entry at the top of `NEWS` in `news.js` (next id, Thai date,
+3–7 short lines in players' words, no code words) and bumps `news.js?v=N` in `index.html`. Players who have not seen
+the newest id get the popup once on entry. A release with no new entry does not ship.
