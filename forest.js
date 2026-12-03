@@ -266,7 +266,7 @@ const Forest = (() => {
       for (const s of W.forest.spots) { if (Math.hypot(s.x - me.x, s.y - me.y) > 12) continue;
         const [st0, si] = fishOpen() ? lab('rod', '🎣', s.kind === 'deep' ? 'น้ำลึก' : 'ตกปลา') : lab('lock', '🔒', 'ท่าน้ำ');
         B.tag(B.sx((s.x + .5) * 16), B.sy(s.y * 16 - 14), st0, { fs: 9, bg: fishOpen() ? '#e3f4ff' : '#f3f3f3', line: fishOpen() ? '#2f6f9f' : '#3a2a20', hit: { fx: 'spot', id: s.id }, ic: si }); }
-      const mx = B.sx((W.forest.room.x0 + 40.5) * 16), my = B.sy((W.forest.room.y0 + 9) * 16 - 14);
+      const mn = W.forest.mine, mx = B.sx(mn.x * 16), my = B.sy(mn.y * 16 - 14);   // the mine's place comes from the layout data
       const [mt, mi] = done('mine') ? lab('pick', '⛏️', 'เหมือง (เร็ว ๆ นี้)') : lab('lock', '🔒', 'ปากเหมือง'), [ht, hi] = lab('home', '🏘️', 'กลับหมู่บ้าน');
       B.tag(mx, my, mt, { fs: 9, bg: '#f3f3f3', hit: { fx: 'proj' }, ic: mi });
       B.tag(B.sx(W.forest.room.door[0] * 16 + 8), B.sy(W.forest.room.door[1] * 16 - 2), ht, { fs: 9, bg: '#fff', hit: { fx: 'gate' }, ic: hi }); },

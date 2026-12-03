@@ -768,6 +768,17 @@ def forest(page, base, shot):
     page.wait_for_function("Village._dbg.W.forest.here()", timeout=8000)
     page.wait_for_timeout(700)
     shot('forest')
+    # map check (3 Dec 2026): every stand tile (spots, trees, mine, door) open and reachable from the entry; the
+    # same check must catch made-up mistakes (wall in the way, point in a wall, outside, repeated id, no trees)
+    mc = page.evaluate("""(() => { const f = Village._dbg.W.forest, G = ['.....', '.###.', '.#.#.', '.###.', '.....'];
+      const c = (p, rows) => f.checkGrid(rows || G, [0, 4], p).join(' | ');
+      return { live: f.check(), trees: f.trees.length, spots: f.spots.length, ok: c([{ id: 'a', x: 4, y: 0 }]), walled: c([{ id: 'in', x: 2, y: 2 }]),
+        wall: c([{ id: 'w', x: 1, y: 1 }]), out: c([{ id: 'o', x: 9, y: 0 }]), dup: c([{ id: 'd', x: 0, y: 0 }, { id: 'd', x: 4, y: 4 }]) }; })()""")
+    if mc['live'] or mc['trees'] < 8 or mc['spots'] != 5:
+        bad.append(['map check (live forest)', mc])
+    for k, want in (('ok', ''), ('walled', 'cannot walk there'), ('wall', 'stand tile blocked'), ('out', 'outside the map'), ('dup', 'repeated id')):
+        if (want == '' and mc[k]) or (want and want not in mc[k]):
+            bad.append(['map check missed ' + k, mc[k]])
     # forage: walk onto a find; shake the first tree
     page.evaluate("(() => { const f = Forest._test.finds()[0]; Village._dbg.W.place([f.x, f.y]); })()")
     page.wait_for_function("((Prog.get().fx || {}).fp || []).length === 1", timeout=3000)
