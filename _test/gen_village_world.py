@@ -814,10 +814,17 @@ return { me, held, C, R,
     walk(c, cb) { closeCard(); me.after = null; travel(me, c, cb || null); }, face(d) { me.dir = d; }, say: (t, ms) => say(me, t, ms || 1200, true) } };"""
 # 3 Dec 2026: the forest gate arch (village) and the forest's way out are tappable like a door, not only their signs
 rep("  if (scene) return null;\n  if (wx >= TOWER.x * T",
-    "  if (scene && scene.kind === 'forest') { const cx = Math.floor(wx / T), cy = Math.floor(wy / T); if (cx >= FOREST.door[0] - 1 && cx <= FOREST.door[0] + 2 && cy >= FOREST.door[1] - 1 && cy <= FOREST.door[1]) return { fgate: 1 }; }\n"
+    "  if (scene && scene.kind === 'forest') { const cx = Math.floor(wx / T), cy = Math.floor(wy / T); if (cx >= FOREST.door[0] - 1 && cx <= FOREST.door[0] + 2 && cy >= FOREST.door[1] - 1 && cy <= FOREST.door[1]) return { fgate: 1 };\n"
+    "    for (let i = FTREES.length - 1; i >= 0; i--) { const t = FTREES[i]; if (wx >= t.x * T - 6 && wx < t.x * T + T + 6 && wy >= t.y * T - 2 * T && wy < t.y * T + T) return { ftree: i + 1 }; } }   // a shake/chop tree: trunk + crown\n"
     "  if (scene) return null;\n  if (wx >= -3 * T && wx < -T && wy >= 7 * T - 8 && wy < 12 * T) return { fgate: 1 };   // the forest gate arch\n  if (wx >= TOWER.x * T")
-rep("  if (hit?.tower) return (H.tower(), true);", "  if (hit?.fgate) return (H.forestGate && H.forestGate(), true);\n  if (hit?.tower) return (H.tower(), true);")
+rep("  if (hit?.tower) return (H.tower(), true);", "  if (hit?.fgate) return (H.forestGate && H.forestGate(), true);\n  if (hit?.ftree) return (H.forestTree && H.forestTree(hit.ftree - 1), true);\n  if (hit?.tower) return (H.tower(), true);")
 rep("h?.enter ? 'door'", "h?.enter || h?.fgate ? 'door'")
+rep("h?.mach || h?.arank", "h?.ftree || h?.mach || h?.arank")
+# the 🎒 bag also shows what you gathered in the forest (forest.js keeps that basket; tap to open it)
+rep("    <div class=\"info\">${x ? `<b>${itemName(x.id)}",
+    "    ${H.bagExtra ? H.bagExtra() : ''}\n    <div class=\"info\">${x ? `<b>${itemName(x.id)}")
+rep("  card.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.a === 'x') { bagPick = -1; return closeCard(); }\n    if (b.dataset.a === 'hot')",
+    "  card.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.a === 'x') { bagPick = -1; return closeCard(); }\n    if (b.dataset.a === 'fxbag') { bagPick = -1; closeCard(); return H.fxBag && H.fxBag(); }\n    if (b.dataset.a === 'hot')")
 s = s.replace("@@API@@", API)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from forest_layout import compile_layout

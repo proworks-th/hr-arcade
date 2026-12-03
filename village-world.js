@@ -1189,10 +1189,12 @@ function bagCard() { openN = null; card.dataset.k = 'bag'; card.anchor = null;
   const x = bagPick >= 0 && BAG[bagPick];
   card.innerHTML = `<h3>🎒 กระเป๋า</h3><p class="sub">แปลงผักไม่ต้องถือของ แตะแปลงได้เลย · แตะของเพื่อหยิบ แล้วแตะช่องอื่นเพื่อย้าย/สลับ</p>
     <div class="grid6 bag">${BAG.map((_, i) => slotHTML(BAG, i, 'b', i === bagPick)).join('')}</div>
+    ${H.bagExtra ? H.bagExtra() : ''}
     <div class="info">${x ? `<b>${itemName(x.id)}${x.n > 1 ? ' ×' + x.n : ''}</b><br>${itemInfo(x.id)}` : 'แตะของเพื่อดูว่าใช้ทำอะไร'}</div>
     <div class="row"><button data-a="x">ปิด</button></div>`;
   cardShow();
   card.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.a === 'x') { bagPick = -1; return closeCard(); }
+    if (b.dataset.a === 'fxbag') { bagPick = -1; closeCard(); return H.fxBag && H.fxBag(); }
     if (b.dataset.a === 'hot') { const j = BAG.findIndex((y, i) => i < HOT && !y); const to = j >= 0 ? j : F.sel; [BAG[to], BAG[bagPick]] = [BAG[bagPick], BAG[to]]; F.sel = to; bagPick = -1; }
     else if (b.dataset.k === 'b') { const i = +b.dataset.i;
       if (bagPick < 0) { if (BAG[i]) bagPick = i; }
@@ -1275,7 +1277,8 @@ function pick(wx, wy) {
   if (scene && scene.mach) { const cx = Math.floor(wx / T), on = (c, r) => cx === c && wy >= r * T - 13 && wy < (r + 1) * T;
     const M = scene.mach.find(m => on(m.x, m.y)); if (M) return { mach: M }; if (on(...scene.board)) return { arank: 1 };
     if (on(...scene.gacha)) return { gacha: 1 }; if (on(...scene.party)) return { party: 1 }; if (on(...scene.alist)) return { alist: 1 }; }
-  if (scene && scene.kind === 'forest') { const cx = Math.floor(wx / T), cy = Math.floor(wy / T); if (cx >= FOREST.door[0] - 1 && cx <= FOREST.door[0] + 2 && cy >= FOREST.door[1] - 1 && cy <= FOREST.door[1]) return { fgate: 1 }; }
+  if (scene && scene.kind === 'forest') { const cx = Math.floor(wx / T), cy = Math.floor(wy / T); if (cx >= FOREST.door[0] - 1 && cx <= FOREST.door[0] + 2 && cy >= FOREST.door[1] - 1 && cy <= FOREST.door[1]) return { fgate: 1 };
+    for (let i = FTREES.length - 1; i >= 0; i--) { const t = FTREES[i]; if (wx >= t.x * T - 6 && wx < t.x * T + T + 6 && wy >= t.y * T - 2 * T && wy < t.y * T + T) return { ftree: i + 1 }; } }   // a shake/chop tree: trunk + crown
   if (scene) return null;
   if (wx >= -3 * T && wx < -T && wy >= 7 * T - 8 && wy < 12 * T) return { fgate: 1 };   // the forest gate arch
   if (wx >= TOWER.x * T && wx < (TOWER.x + TOWER.w) * T && wy > 0 && wy < 7 * T + 4) return { tower: 1 };
@@ -1292,6 +1295,7 @@ function pick(wx, wy) {
 const worldAt = e => { const b = cv.getBoundingClientRect(); return [(e.clientX - b.left) / SC + view.ox, (e.clientY - b.top) / SC + view.oy]; };
 function useHit(hit) {
   if (hit?.fgate) return (H.forestGate && H.forestGate(), true);
+  if (hit?.ftree) return (H.forestTree && H.forestTree(hit.ftree - 1), true);
   if (hit?.tower) return (H.tower(), true);
   if (hit?.board) return (H.board(), true);
   if (hit?.mach) return (playAt(hit.mach), true);
@@ -1329,7 +1333,7 @@ cv.addEventListener('pointerup', e => { const d = drag; drag = null; if (!d || d
 cv.addEventListener('pointercancel', () => { drag = null; });
 cv.addEventListener('pointerleave', () => { cam.ex = cam.ey = 0; });
 camB.onclick = () => camHome();
-cv.addEventListener('pointermove', e => { const [wx, wy] = worldAt(e), h = pick(wx, wy); hoverP = e.pointerType === 'mouse' ? h?.plot || null : null; cv.style.cursor = CUR[h?.npc ? 'talk' : h?.enter || h?.fgate ? 'door' : h?.mach || h?.arank || h?.alist || h?.gacha || h?.party || h?.lot || h?.plot || h?.shop || h?.orders || h?.chest ? 'hand' : 'arrow']; });
+cv.addEventListener('pointermove', e => { const [wx, wy] = worldAt(e), h = pick(wx, wy); hoverP = e.pointerType === 'mouse' ? h?.plot || null : null; cv.style.cursor = CUR[h?.npc ? 'talk' : h?.enter || h?.fgate ? 'door' : h?.ftree || h?.mach || h?.arank || h?.alist || h?.gacha || h?.party || h?.lot || h?.plot || h?.shop || h?.orders || h?.chest ? 'hand' : 'arrow']; });
 cv.addEventListener('pointerleave', () => { hoverP = null; });
 cv.style.cursor = CUR.arrow;
 exitB.onclick = () => { if (scene) { place(me, scene.out); me.dir = 'down'; } };

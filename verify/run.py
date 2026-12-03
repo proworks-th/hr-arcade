@@ -787,7 +787,8 @@ def forest(page, base, shot):
     # forage: walk onto a find; shake the first tree
     page.evaluate("(() => { const f = Forest._test.finds()[0]; Village._dbg.W.place([f.x, f.y]); })()")
     page.wait_for_function("((Prog.get().fx || {}).fp || []).length === 1", timeout=3000)
-    page.evaluate("(() => { const W = Village._dbg.W, t = W.forest.trees[0]; W.place([t.x, t.y + 1]); Village._dbg.act({ fx: 'tree', i: 0 }); })()")
+    # tap the tree's crown in the world (not its pill): you walk to it and shake it
+    page.evaluate("(() => { const W = Village._dbg.W, t = W.forest.trees[0]; W.place([t.x, t.y + 1]); W.forest.tapTile(t.x, t.y - 1); })()")
     page.wait_for_function("((Prog.get().fx || {}).sh || []).length === 1", timeout=4000)
     s2 = page.evaluate(FX_ST)
     if s2['xf'] < 10 or sum(s2['bag'].values()) < 1:
@@ -809,6 +810,19 @@ def forest(page, base, shot):
         bad.append(['chop', ch])
     page.wait_for_timeout(300)
     shot('forest-rest')
+    # the 🎒 bag shows the forest basket; its button opens the basket card
+    BAGC = "[...document.querySelectorAll('*')].find(e => e.shadowRoot && e.shadowRoot.getElementById('card')).shadowRoot.getElementById('card')"
+    page.evaluate("Village._dbg.W.bag()")
+    page.wait_for_timeout(300)
+    bh = page.evaluate(BAGC + ".innerHTML")
+    if 'ของป่า' not in bh or 'data-a="fxbag"' not in bh:
+        bad.append(['forest finds in the 🎒 bag', bh[:300]])
+    shot('forest-bag')
+    page.evaluate(BAGC + ".querySelector('[data-a=fxbag]').click()")
+    page.wait_for_timeout(400)
+    if 'ตะกร้าของป่า' not in page.evaluate(FX_ST)['card']:
+        bad.append(['bag → forest basket', page.evaluate(FX_ST)])
+    page.evaluate("Village._dbg.close && Village._dbg.close()")
     # fishing: locked until 🎣 ท่าน้ำ is funded, then cast → early pull scares it → cast → bite → pull = caught
     page.evaluate("(() => { const W = Village._dbg.W, s = W.forest.spots.find(x => x.id === 'rw'); W.place([s.x, s.y]); Village._dbg.act({ fx: 'spot', id: 'rw' }); })()")
     page.wait_for_timeout(400)

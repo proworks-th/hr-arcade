@@ -1637,7 +1637,10 @@ const Village = (() => {
     games: () => arcGames().map(g => ({ id: g.id, emoji: g.emoji, title: g.title, color: g.color })),
     featured: () => typeof featuredId === 'function' ? featuredId() : '',
     play: id => arcPlay(id), arcadeRank: () => act({ arank: 1 }), arcList: () => act({ alist: 1 }), gacha: () => typeof Gacha !== 'undefined' && Gacha.open(), party: () => partyIn(),
-    forestGate() { if (typeof Forest !== 'undefined') Forest.tap({ fx: 'gate' }); },   // the gate arch / the forest's way out, tapped in the world
+    forestGate() { if (typeof Forest !== 'undefined') Forest.tap({ fx: 'gate' }); },
+    bagExtra() { return typeof Forest !== 'undefined' && Forest.bagStrip ? Forest.bagStrip() : ''; },   // forest finds shown in the 🎒 bag
+    fxBag() { if (typeof Forest !== 'undefined') Forest.bag(); },
+    forestTree(i) { if (typeof Forest !== 'undefined') Forest.tap({ fx: 'tree', i }); },   // a forest tree sprite tapped: same as its pill   // the gate arch / the forest's way out, tapped in the world
     tap(x, y) { const px = x * dpr, py = y * dpr, h = hits.slice().reverse().find(r => px >= r.l && px <= r.l + r.w && py >= r.t && py <= r.t + r.h); if (!h) return false; act(h.hit); return true; },
     visible: () => visible(), typing: e => typing(e),
     topInset() { const t = performance.now(); if (t - topIn.t > 500 || !topIn.v) { topIn.t = t; topIn.v = 0; if (mmoEl && wrapEl && visible()) { const c = mmoEl.querySelector('.vm-col'), w = wrapEl.getBoundingClientRect(), m = c && c.getBoundingClientRect(); if (m && m.width > w.width * .4) topIn.v = Math.max(0, Math.min(w.height * .35, m.bottom - w.top)); } } return topIn.v; },   // phones: the status panel spans the top

@@ -307,6 +307,9 @@ const Forest = (() => {
     // the pull button reacts on press, not on release (timing matters)
     press(e) { const b = e.target.closest && e.target.closest('[data-a=fxPull]'); if (!b) return false; e.preventDefault(); pull(); return true; },
     bag: () => V && V.open({ fx: 'bag' }),
+    // a strip for the 🎒 bag card: what you gathered in the forest (empty = nothing shown)
+    bagStrip() { const it = bagItems(); if (!it.length) return '';
+      return `<div style="margin:8px 0;padding:6px 8px;border-radius:8px;background:#eaf7dc;display:flex;flex-wrap:wrap;gap:6px;align-items:center"><b>🧺 ของป่า</b>${it.map(([id, n]) => { const o = itemOf(id); return `<span title="${o.n}">${icH(id, 20, o.e).replace('style="', 'style="display:inline-block;vertical-align:-5px;image-rendering:pixelated;')}×${n}</span>`; }).join('')}<button data-a="fxbag" style="margin-left:auto">ขาย / ใส่โครงการ</button></div>`; },
     _test: { proj: () => proj, setProj(v) { proj = v || {}; }, finds: () => todayFinds(), fishing: () => F, chop: () => C, chopNow() { if (C) C.t0 = -1e9; }, trees: () => trees, restLeft, pull, cast, bite() { if (F && F.ph === 'wait') F.bite = performance.now(); } },
   };
 })();
