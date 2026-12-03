@@ -1352,12 +1352,14 @@ const Village = (() => {
     const vw = cv.width / S(), vh = cv.height / S(), cl = (v, lo, hi) => hi < lo ? (lo + hi) / 2 : Math.max(lo, Math.min(hi, v));
     return { x: cl((me.x + .5) * T - vw / 2, 0, C * T - vw), y: cl((me.y + .5) * T - vh / 2, 0, R * T - vh) };
   }
+  const icW = (o, fs) => o.ic && typeof Icon !== 'undefined' && Icon.ready() && Icon.has(o.ic) ? Math.round(fs * 1.5) + 3 * dpr : 0;   // pixel icon slot (forest signs)
   function pill(x, y, text, o = {}) {
     const fs = (o.fs || 12) * dpr; ctx.font = `600 ${fs}px "IBM Plex Sans Thai", sans-serif`;
-    const w = ctx.measureText(text).width + 14 * dpr, h = fs + 9 * dpr, l = o.keep ? Math.max(6 * dpr, Math.min(cv.width - w - 6 * dpr, x - w / 2)) : x - w / 2, tp = y - h;   // keep: stay on screen (edge signs)
+    const ic = icW(o, fs), w = ctx.measureText(text).width + 14 * dpr + ic, h = fs + 9 * dpr, l = o.keep ? Math.max(6 * dpr, Math.min(cv.width - w - 6 * dpr, x - w / 2)) : x - w / 2, tp = y - h;   // keep: stay on screen (edge signs)
     ctx.fillStyle = o.bg || '#fff'; ctx.strokeStyle = o.line || '#3a2a20'; ctx.lineWidth = 2 * dpr;
     ctx.beginPath(); ctx.roundRect(l, tp, w, h, 7 * dpr); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#3a2a20'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(text, l + w / 2, tp + h / 2 + dpr);
+    ctx.fillStyle = '#3a2a20'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(text, l + (w + ic) / 2, tp + h / 2 + dpr);
+    if (ic) Icon.draw(ctx, o.ic, l + 7 * dpr + (ic - 3 * dpr) / 2, tp + h / 2, ic - 3 * dpr);   // pixel icon before the text
     if (o.hit) hits.push({ l, t: tp, w, h, hit: o.hit }); return { l, t: tp, w, h };
   }
   function drawMe() {
@@ -1390,7 +1392,7 @@ const Village = (() => {
   function drawTags() {                           // lowest on screen last; nudge a tag up if it would cover one already drawn
     // the engine's DOM name tags (people) count as already drawn, so canvas pills step around them too
     const done = W && W.tagRects && ctx === ovx ? W.tagRects().map(r => [r[0] * dpr, r[1] * dpr, r[2] * dpr]) : []; tags.sort((a, b) => a[1] - b[1]);
-    for (const [x0, y0, txt, o] of tags) { ctx.font = `600 ${o.fs * dpr}px "IBM Plex Sans Thai", sans-serif`; const w = ctx.measureText(txt).width + 16 * dpr, h = (o.fs + 9) * dpr; let y = y0;
+    for (const [x0, y0, txt, o] of tags) { ctx.font = `600 ${o.fs * dpr}px "IBM Plex Sans Thai", sans-serif`; const w = ctx.measureText(txt).width + 16 * dpr + icW(o, o.fs * dpr), h = (o.fs + 9) * dpr; let y = y0;
       const x = Math.max(w / 2 + 2 * dpr, Math.min(ctx.canvas.width - w / 2 - 2 * dpr, x0));   // never half off the edge of the map
       for (let k = 0; k < 4; k++) { const hit = done.find(r => Math.abs(r[0] - x) < (r[2] + w) / 2 && Math.abs(r[1] - y) < h); if (!hit) break; y = hit[1] - h - 2 * dpr; }
       done.push([x, y, w]); pill(x, y, txt, o); }

@@ -22,6 +22,9 @@ const Forest = (() => {
     chon: ['🐟', 'ปลาช่อน', 1, 'pd', [16, 9], 18], duk: ['🐟', 'ปลาดุก', 1, 'p', [18, 6], 16], bu: ['🐟', 'ปลาบู่', 1, 'rd', [0, 24], 18],
     kung: ['🦐', 'กุ้งแม่น้ำ', 1, 'r', [17, 7], 20], krai: ['🐠', 'ปลากราย', 2, 'd', [0, 24], 40], suea: ['🐯', 'ปลาเสือตอ', 3, 'd', [5, 8], 80] };
   const TIER = ['ธรรมดา', 'ไม่ค่อยเจอ', 'หายาก', 'หายากมาก'], TW = [60, 28, 9, 3], TXP = [8, 15, 30, 30];
+  const icOn = () => typeof Icon !== 'undefined' && Icon.ready();
+  const lab = (ic, em, txt) => icOn() ? [txt, ic] : [`${em} ${txt}`, null];   // pixel icon on the sign, emoji until the sheet loads
+  const icH = (id, px, em) => icOn() && Icon.has(id) ? Icon.html(id, px) : em;
   const fmtN = n => Math.round(n).toLocaleString('en-US');
   const bkk = () => new Date(Date.now() + 7 * 3600e3), bkkDay = () => bkk().toISOString().slice(0, 10), bkkH = () => { const d = bkk(); return d.getUTCHours() + d.getUTCMinutes() / 60; };
   const inHours = ([a, b], h) => a <= b ? h >= a && h < b : h >= a || h < b;
@@ -202,12 +205,12 @@ const Forest = (() => {
     return `<h4>📖 สมุดปลา · ${n}/${Object.keys(FISH).length}</h4><p class="muted">ตกครบทุกชนิดได้ตำแหน่ง "นักสะสมปลาครบเล่ม"</p><div class="fx-book">`
       + Object.keys(FISH).map(k => { const f = FISH[k], got = b[k] > 0, hrs = f[4][0] === 0 && f[4][1] === 24 ? 'ทั้งวัน' : `${f[4][0]}:00–${f[4][1]}:00`;
         const wh = [...f[3]].map(c => ({ r: 'แม่น้ำ', p: 'บึง', d: 'น้ำลึก' })[c]).join(' · ');
-        return `<div class="fx-fish${got ? '' : ' no'}"><b>${got ? f[0] : '❔'}</b><span>${got ? f[1] : '???'}<small>${TIER[f[2]]} · ${wh} · ${hrs}${got ? ` · ได้ ${b[k]} ตัว` : ''}</small></span></div>`; }).join('')
+        return `<div class="fx-fish${got ? '' : ' no'}"><b>${got ? icH(k, 28, f[0]) : icOn() ? Icon.html(k, 28, 'sil') : '❔'}</b><span>${got ? f[1] : '???'}<small>${TIER[f[2]]} · ${wh} · ${hrs}${got ? ` · ได้ ${b[k]} ตัว` : ''}</small></span></div>`; }).join('')
       + `</div><button class="btn" type="button" data-a="fxBag">🧺 ตะกร้าของป่า</button>`;
   }
   function bagCard() {
     const it = bagItems(), x = fx(), sold = x.sd === bkkDay() ? x.sn | 0 : 0, left = Math.max(0, SELL_CAP - sold), w = bagWorth();
-    return `<h4>🧺 ตะกร้าของป่า</h4>` + (it.length ? `<div class="fx-bag">${it.map(([id, n]) => { const o = itemOf(id); return `<span>${o.e} ${o.n} ×${n}</span>`; }).join('')}</div>`
+    return `<h4>🧺 ตะกร้าของป่า</h4>` + (it.length ? `<div class="fx-bag">${it.map(([id, n]) => { const o = itemOf(id); return `<span>${icH(id, 20, o.e)} ${o.n} ×${n}</span>`; }).join('')}</div>`
       : '<p class="muted">ยังว่าง · เก็บของป่า เขย่าต้นไม้ ตกปลา ได้ในป่าริมหมู่บ้าน</p>')
       + (it.length ? `<p class="muted" style="font-size:12px">มูลค่ารวม 🪙 ${fmtN(w)} · ใส่โครงการหมู่บ้านได้เต็มมูลค่า · ขายได้วันละไม่เกิน 🪙 ${SELL_CAP} (เหลือ ${left})</p>`
         + `<div class="row" style="display:flex;gap:6px;flex-wrap:wrap">${cur() ? `<button class="btn primary" type="button" data-a="fxProj">🏗️ ใส่โครงการหมู่บ้าน</button>` : ''}<button class="btn" type="button" data-a="fxSell"${left ? '' : ' disabled'}>💰 ขาย (ได้ 🪙 ${fmtN(Math.min(w, left))})</button></div>` : '')
@@ -244,23 +247,29 @@ const Forest = (() => {
     // pills (village liveOverlay): the gate in the village; finds, trees and fishing spots in the forest
     overlay(B, scn) { const W = V.W(); if (!W || !W.forest) return;
       if (!scn) { const c = cur(), pc = c && c.id === 'path' ? ` · ${Math.floor(have('path') / P('path').cost * 100)}%` : '';
-        B.pill(B.sx(W.forest.gate[0] * 16 + 8), B.sy(8 * 16 - 26), gateOpen() ? '🌲 ป่าริมหมู่บ้าน' : `🔒 ป่าริมหมู่บ้าน${pc}`, { fs: 11, bg: gateOpen() ? '#dff5d0' : '#fff8d6', line: gateOpen() ? '#3f7a34' : '#3a2a20', hit: { fx: 'gate' }, keep: 1 }); return; }
+        const [gt, gi] = gateOpen() ? lab('tree', '🌲', 'ป่าริมหมู่บ้าน') : lab('lock', '🔒', `ป่าริมหมู่บ้าน${pc}`);
+        B.pill(B.sx(W.forest.gate[0] * 16 + 8), B.sy(8 * 16 - 26), gt, { fs: 11, bg: gateOpen() ? '#dff5d0' : '#fff8d6', line: gateOpen() ? '#3f7a34' : '#3a2a20', hit: { fx: 'gate' }, keep: 1, ic: gi }); return; }
       if (scn !== W.forest.room) return;
       const me = V.me(), got = fx().fp, bob = Math.sin(t * 3), ctx = B.ctx, S = B.S();
       ctx.font = `${11 * S}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      for (const f of todayFinds()) if (!got.includes(f.i)) ctx.fillText(FOR[f.id][0], B.sx((f.x + .5) * 16), B.sy((f.y + .5) * 16) - bob * S);
+      for (const f of todayFinds()) if (!got.includes(f.i)) { const fx0 = B.sx((f.x + .5) * 16), fy0 = B.sy((f.y + .5) * 16) - bob * S;
+        ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.beginPath(); ctx.ellipse(fx0, fy0 + 7 * S + bob * S, 5 * S, 1.8 * S, 0, 0, 7); ctx.fill();   // shadow + soft light spot so green finds show on grass
+        ctx.fillStyle = 'rgba(255,250,220,.45)'; ctx.beginPath(); ctx.arc(fx0, fy0, 8.5 * S, 0, 7); ctx.fill();
+        if (!(icOn() && Icon.draw(ctx, f.id, fx0, fy0, 14 * S))) ctx.fillText(FOR[f.id][0], fx0, fy0); }
       const sh = fx().sh;
       W.forest.trees.forEach((tr, i) => { if (Math.hypot(tr.x - me.x, tr.y - me.y) > 7 || (C && C.i === i)) return; const rl = restLeft(i);
-        const txt = rl ? `💤 ${mmss(rl)}` : !sh.includes(i) ? '🌳 เขย่า' : '🪓 ตัด';
-        B.tag(B.sx((tr.x + .5) * 16), B.sy(tr.y * 16 - 30), txt, { fs: 9, bg: rl ? '#f3f3f3' : '#eaf7dc', line: rl ? '#8a8a8a' : '#3f7a34', hit: { fx: 'tree', i } }); });
+        const [txt, ic] = rl ? lab('zz', '💤', mmss(rl)) : !sh.includes(i) ? lab('tree', '🌳', 'เขย่า') : lab('axe', '🪓', 'ตัด');
+        B.tag(B.sx((tr.x + .5) * 16), B.sy(tr.y * 16 - 30), txt, { fs: 9, bg: rl ? '#f3f3f3' : '#eaf7dc', line: rl ? '#8a8a8a' : '#3f7a34', hit: { fx: 'tree', i }, ic }); });
       if (C) { const k = Math.min(1, (performance.now() - C.t0) / C.dur), bx = B.sx((me.x + .5) * 16), by = B.sy(me.y * 16 - 44), bw = 26 * S, bh = 4 * S;   // chop progress over your head
         ctx.fillStyle = '#3a2a20'; ctx.fillRect(bx - bw / 2 - S, by - S, bw + 2 * S, bh + 2 * S); ctx.fillStyle = '#fff'; ctx.fillRect(bx - bw / 2, by, bw, bh); ctx.fillStyle = '#c48a52'; ctx.fillRect(bx - bw / 2, by, bw * k, bh);
-        ctx.fillText('🪓', bx - bw / 2 - 9 * S, by + bh / 2); }
+        if (!(icOn() && Icon.draw(ctx, 'axe', bx - bw / 2 - 9 * S, by + bh / 2, 12 * S))) ctx.fillText('🪓', bx - bw / 2 - 9 * S, by + bh / 2); }
       for (const s of W.forest.spots) { if (Math.hypot(s.x - me.x, s.y - me.y) > 12) continue;
-        B.tag(B.sx((s.x + .5) * 16), B.sy(s.y * 16 - 14), fishOpen() ? (s.kind === 'deep' ? '🎣 น้ำลึก' : '🎣 ตกปลา') : '🔒 ท่าน้ำ', { fs: 9, bg: fishOpen() ? '#e3f4ff' : '#f3f3f3', line: fishOpen() ? '#2f6f9f' : '#3a2a20', hit: { fx: 'spot', id: s.id } }); }
+        const [st0, si] = fishOpen() ? lab('rod', '🎣', s.kind === 'deep' ? 'น้ำลึก' : 'ตกปลา') : lab('lock', '🔒', 'ท่าน้ำ');
+        B.tag(B.sx((s.x + .5) * 16), B.sy(s.y * 16 - 14), st0, { fs: 9, bg: fishOpen() ? '#e3f4ff' : '#f3f3f3', line: fishOpen() ? '#2f6f9f' : '#3a2a20', hit: { fx: 'spot', id: s.id }, ic: si }); }
       const mx = B.sx((W.forest.room.x0 + 40.5) * 16), my = B.sy((W.forest.room.y0 + 9) * 16 - 14);
-      B.tag(mx, my, done('mine') ? '⛏️ เหมือง (เร็ว ๆ นี้)' : '🔒 ปากเหมือง', { fs: 9, bg: '#f3f3f3', hit: { fx: 'proj' } });
-      B.tag(B.sx(W.forest.room.door[0] * 16 + 8), B.sy(W.forest.room.door[1] * 16 - 2), '🏘️ กลับหมู่บ้าน', { fs: 9, bg: '#fff', hit: { fx: 'gate' } }); },
+      const [mt, mi] = done('mine') ? lab('pick', '⛏️', 'เหมือง (เร็ว ๆ นี้)') : lab('lock', '🔒', 'ปากเหมือง'), [ht, hi] = lab('home', '🏘️', 'กลับหมู่บ้าน');
+      B.tag(mx, my, mt, { fs: 9, bg: '#f3f3f3', hit: { fx: 'proj' }, ic: mi });
+      B.tag(B.sx(W.forest.room.door[0] * 16 + 8), B.sy(W.forest.room.door[1] * 16 - 2), ht, { fs: 9, bg: '#fff', hit: { fx: 'gate' }, ic: hi }); },
     // a pill was tapped
     tap(g) { const W = V.W(); if (!W) return;
       if (g.fx === 'gate') return gateTap();
