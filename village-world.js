@@ -13,6 +13,7 @@ const img = src => new Promise((ok, no) => { const i = new Image(); i.onload = (
 // Tiny Farm RPG by Maeve Devs: the four sheets packed into one atlas (credit kept on screen; the raw pack is not shipped)
 const ATL = await img('assets/village/maeve-atlas.png'), cutA = (y, w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(ATL, 0, y, w, h, 0, 0, w, h); return c; };
 const S = { grass: cutA(0, 192, 64), house: cutA(64, 224, 112), maple: cutA(176, 160, 48), fences: cutA(224, 48, 80) };
+if (typeof Fest !== 'undefined' && Fest.snow()) S.grass = Fest.snowGrass(S.grass);   // festival (festival.js): snow on the ground
 const K = Object.fromEntries(await Promise.all(['farm', 'city', 'battle', 'dungeon', 'cursor'].map(async n => [n, await img('assets/village/kenney-' + n + '.png')])));
 const WHO = ['adam', 'alex', 'amelia', 'bob'], CH = {};
 await Promise.all(WHO.flatMap(w => ['run', 'idle_anim'].map(async a => { CH[w + a] = await img('assets/mi/chars/' + w + '_' + a + '.png'); })));
@@ -287,6 +288,8 @@ SALA = sprite(50, 46, (g, r) => { r(3, 40, 44, 6, O); r(4, 41, 42, 4, '#b97a45')
 BED_F = sprite(30, 12, (g, r) => { r(0, 2, 30, 10, O); r(1, 3, 28, 8, '#7a4a2c'); for (let i = 0; i < 6; i++) { const x = 2 + i * 4.6; r(x + 1, 6, 1, 4, '#4f8f3a'); r(x, 3, 3, 3, ['#ff8fbf', '#fff1a8', '#ff5c8a', '#c9e7ff', '#ff9f43', '#b98cff'][i]); } });
 putS(SALA, 23, 12); places.push([24.6 * T, 9.9 * T, '🛕 ศาลา']);
 add(16 * T + 15, (g, t) => { const x = PARK.cx * T + 8, y = 16 * T + 10;
+  if (typeof Fest !== 'undefined' && Fest.on()) {   // festival: the office tree stands where the fountain is (stage from Fest)
+    const tr = Fest.tree(); g.drawImage(tr, Math.round(x - tr.width / 2), y + 4 - tr.height); return; }
   g.fillStyle = O; g.beginPath(); g.ellipse(x, y, 28, 12, 0, 0, 7); g.fill(); g.fillStyle = '#aab3c0'; g.beginPath(); g.ellipse(x, y, 27, 11, 0, 0, 7); g.fill();
   g.fillStyle = '#3f86c4'; g.beginPath(); g.ellipse(x, y - 1, 23, 8, 0, 0, 7); g.fill(); g.fillStyle = '#7fd3ff'; g.fillRect(x - 13 + Math.round(Math.sin(t * 2) * 3), y - 3, 5, 1);
   g.fillStyle = O; g.fillRect(x - 3, y - 18, 6, 17); g.fillStyle = '#d3d7df'; g.fillRect(x - 2, y - 17, 4, 15); g.fillStyle = O; g.fillRect(x - 7, y - 20, 14, 4); g.fillStyle = '#d3d7df'; g.fillRect(x - 6, y - 19, 12, 2);
@@ -551,10 +554,11 @@ groundTile = function groundTile(g, x, y, at, bk) { const X = x * T, Y = y * T, 
     const k = !Hh && !V ? 'outer' : !Hh ? 'h' : !V ? 'v' : !D ? 'inner' : 'full', [tx, ty] = QPICK[k + q], ox = (q & 1) * 8, oy = (q >> 1) * 8;
     g.drawImage(S.grass, tx * 16 + ox, ty * 16 + oy, 8, 8, X + ox, Y + oy, 8, 8); }
   if (v === 1 && !bk(x, y)) { if (rnd() < (y > 11 && y < 33 && x > 48 && x < VC ? .3 : .12)) flower(g, X + 3 + ri(9), Y + 3 + ri(8));
-    else if (rnd() < .18) { g.fillStyle = '#4f8f3a'; const fx = X + 2 + ri(12), fy = Y + 4 + ri(10); g.fillRect(fx, fy, 1, 2); g.fillRect(fx + 2, fy - 1, 1, 3); } } }
+    else if (rnd() < .18) { g.fillStyle = typeof Fest !== 'undefined' && Fest.snow() ? '#a2a8be' : '#4f8f3a'; const fx = X + 2 + ri(12), fy = Y + 4 + ri(10); g.fillRect(fx, fy, 1, 2); g.fillRect(fx + 2, fy - 1, 1, 3); } } }
 groundOver = function groundOver(g, bx0, by0, bx1, by1) {   // overlays for the chunk covering pixels bx0..bx1, by0..by1
   // lake + park pond: Tiny Battle 3×3 water tiles
   const WG = { '132,198,105': [121, 191, 86], '139,216,125': [132, 204, 98], '101,165,86': [96, 160, 70] };   // Tiny Battle's grass -> the village's grass
+  if (typeof Fest !== 'undefined' && Fest.snow()) for (const k in WG) WG[k] = Fest.snowRGB(WG[k]);   // festival: snowy pond banks
   const wt = id => ktc['w' + id] ??= (() => { const o = mk(16, 16), c = o.getContext('2d'); c.drawImage(kt('battle', id), 0, 0); const d = c.getImageData(0, 0, 16, 16);
     for (let i = 0; i < d.data.length; i += 4) { const k = WG[d.data[i] + ',' + d.data[i + 1] + ',' + d.data[i + 2]]; if (k) [d.data[i], d.data[i + 1], d.data[i + 2]] = k; } c.putImageData(d, 0, 0); return o; })();
   const wet = (x, y) => x < -VM || y < -VM || x >= VC + VM || y >= VR + VM || tileV(x, y) === 6;   // water tiles, autotiled (any shape)
