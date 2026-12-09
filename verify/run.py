@@ -157,6 +157,7 @@ def dungeon(page, base, shot):
     pay = round(score / 20) with no x2 and no bricks, progress saved in prog.dgn, combat XP in prog.sk."""
     page.goto(base + '/index.html?test=1')
     page.wait_for_function('window.__app', timeout=3000)
+    page.evaluate('TIME_PAY.lo = TIME_PAY.hi = 0')  # score pay alone here; time pay has its own check below
     page.evaluate("store.set('name', 'ทดสอบ')")
     page.evaluate('__app.open("dungeon")')
     page.wait_for_selector('.overlay .btn.primary', timeout=3000)
@@ -200,6 +201,11 @@ def dungeon(page, base, shot):
     if res['bricks']: errs.append('the dungeon must not show or give bricks')
     if not res['codex']: errs.append('armoury record not saved in prog.dgn')
     if not res['sk']: errs.append('combat skill XP not saved in prog.sk')
+    # time pay (9 Dec 2026): 10 active minutes pay ~1,000 (weak round; base min 2 → 1,040) to 1,500 (decent round); score pay wins when higher
+    tp = page.evaluate('''() => { TIME_PAY.lo = 100; TIME_PAY.hi = 150;
+      return [Prog.award('conga', 0, 1, 600).coins, Prog.award('conga', 300, 1, 600).coins, Prog.award('conga', 300, 1, 0).coins,
+        Prog.award('conga', 0, 2, 600).coins, Prog.award('conga', 0, 1, 600).tp]; }''')
+    if tp != [1040, 1500, 50, 2080, 10]: errs.append(f'time pay [weak 10 min, decent 10 min, no time, featured, minutes] should be [1040, 1500, 50, 2080, 10], got {tp}')
     if errs: raise AssertionError('dungeon: ' + '; '.join(errs))
 
 
@@ -210,6 +216,7 @@ def dungeon_leave(page, base, shot):
     page.goto(base + '/index.html?test=1')
     page.wait_for_function('window.__app', timeout=3000)
     page.evaluate("store.set('name', 'ทดสอบ')")
+    page.evaluate('TIME_PAY.lo = TIME_PAY.hi = 0')  # score pay alone here; time pay has its own check below
     errs = []
     coins = lambda: page.evaluate('Prog.get().coins')
     pend = lambda: page.evaluate("store.get('pend', null)")
@@ -287,6 +294,7 @@ def dungeon_leave(page, base, shot):
     banked = pend(); c0 = coins()
     page.reload()
     page.wait_for_function('window.__app', timeout=3000)
+    page.evaluate('TIME_PAY.lo = TIME_PAY.hi = 0')  # score pay alone here; time pay has its own check below
     wait_js("store.get('pend', null) === null", 'killed tab paid on next visit')
     got = coins() - c0
     if not banked or got != want(banked['stats']['award']): errs.append(f"killed tab: paid {got} for banked {banked}")

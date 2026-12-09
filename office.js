@@ -18,6 +18,8 @@ const PAY_RULES = { dungeon: { pay: 1, bricks: false } };   // soft cap on the d
 const SOFT_BANDS = [[150, 1], [1500, 1 / 2], [15000, 1 / 5], [Infinity, 1 / 16]];
 function softBase(raw) { let out = 0, lo = 0; for (const [hi, k] of SOFT_BANDS) { if (raw <= lo) break; out += (Math.min(raw, hi) - lo) * k; lo = hi; } return out; }
 const bkkDay = () => new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);   // the office's day (Bangkok)
+// coins per active minute: lo for any round, up to hi for a decent one (base ≥ good) → 1,000–1,500 per 10 minutes
+const TIME_PAY = { lo: 100, hi: 150, good: 25 };
 const PROG_NORM = { dungeon: 20, spot: 60, run: 20, whack: 16, stack: .8, tetris: 80, stamp: 24, barista: 24, toss: 24, slack: 16, conga: 12, prism: 12, desk: 12 };
 // a new title every 2–3 levels; each title level also unlocks an accessory (ACC in wardrobe.js)
 const TITLES = [[1, 'เด็กฝึกงาน'], [2, 'พนักงานทดลองงาน'], [4, 'พนักงานใหม่'], [6, 'พนักงานขยัน'], [8, 'มือโปรประจำแผนก'], [10, 'พนักงานดีเด่น'], [12, 'รุ่นพี่ใจดี'],
@@ -54,9 +56,16 @@ const Prog = {
   // XP keeps the old cap (base 60 → max 190 XP a round) so levelling speed is unchanged. Bricks unchanged (1–3, BRICK_DAY).
   // Soft coin cap since 16 Nov 2026 (owner): long runs still pay, but each band of base pays less (SOFT_BANDS).
   // Normal rounds (base up to 150) are unchanged. Every game uses it, the dungeon included since 18 Nov 2026 (owner).
-  award(game, score, mult = 1) {
+  // Time pay since 9 Dec 2026 (owner: every game should earn about the same, 1,000–1,500 🪙 per 10 minutes, no nerfs):
+  // secs = active play seconds (index.html, idle time not counted). A round pays the higher of its score pay and
+  // TIME_PAY per minute, where the rate climbs from lo to hi as the round's base reaches TIME_GOOD (a decent run).
+  award(game, score, mult = 1, secs = 0) {
     const rule = PAY_RULES[game] || {}, raw = Math.max(2, Math.round(score / (PROG_NORM[game] || 20))), c = Math.min(60, raw),
-      base = rule.soft === false ? raw : softBase(raw), r = Prog.give(Math.round(base * (rule.pay ?? GAME_PAY) * mult), c * 3 + 10, game);
+      base = rule.soft === false ? raw : softBase(raw), sc = Math.round(base * (rule.pay ?? GAME_PAY) * mult),
+      rate = TIME_PAY.lo + (TIME_PAY.hi - TIME_PAY.lo) * Math.min(1, raw / TIME_PAY.good), tc = Math.round(secs / 60 * rate * mult),
+      r = Prog.give(Math.max(sc, tc), c * 3 + 10, game);
+    if (secs > 0 && typeof Stats !== 'undefined') Stats.econ('sec_' + game, Math.round(secs));
+    r.tp = tc > sc ? Math.max(1, Math.round(secs / 60)) : 0;
     r.noBricks = rule.bricks === false; r.bricks = r.noBricks ? 0 : Prog.brick(c < 12 ? 1 : c < 25 ? 2 : 3); return r;
   },
   // add up to n bricks within today's cap; returns how many were given (0 = cap reached)

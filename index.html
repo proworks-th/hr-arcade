@@ -830,7 +830,7 @@ html.touch #hub .vil-bar{flex-wrap:wrap;white-space:normal;overflow:visible}html
 <script src="desk-core.js?v=9"></script>
 <script src="desk.js?v=14"></script>
 <script src="season-art.js?v=5"></script>
-<script src="office.js?v=36"></script>
+<script src="office.js?v=37"></script>
 <script src="skills.js?v=5"></script>
 <script src="profile.js?v=4"></script>
 <script src="wardrobe.js?v=9"></script>
@@ -843,7 +843,7 @@ html.touch #hub .vil-bar{flex-wrap:wrap;white-space:normal;overflow:visible}html
 <script src="village.js?v=64"></script>
 <script src="farm.js?v=15"></script>
 <script src="cloud.js?v=12"></script>
-<script src="news.js?v=27"></script>
+<script src="news.js?v=28"></script>
 <script>
 'use strict';
 /* ---------- utils ---------- */
@@ -1097,16 +1097,22 @@ renderMute();
 let bossOn=false,paused=false,current=null;
 const loops=new Set();
 let lastT=performance.now();
-function frame(t){const dt=Math.min(.05,(t-lastT)/1000);lastT=t;
+// active play time per round (pays coins by the minute, see Prog.award): counts only while a round runs, isn't paused
+// and the player touched a key/mouse/screen in the last IDLE_S seconds, so leaving a game open earns nothing
+const IDLE_S=30;let lastInput=0;
+for(const ev of ['pointerdown','keydown','touchstart','wheel'])addEventListener(ev,()=>{lastInput=performance.now()},{capture:true,passive:true});
+function frame(t){const raw=(t-lastT)/1000,dt=Math.min(.05,raw);lastT=t;
+  // real time (not the capped game dt) so slow PCs count full minutes; a gap over 1 s (tab hidden) is not counted
+  if(current&&current.started&&!current.ended&&!paused&&!bossOn&&t-lastInput<IDLE_S*1000&&raw<1)current.act=(current.act||0)+raw;
   if(!paused&&!bossOn)for(const f of [...loops])f(dt);
   requestAnimationFrame(frame)}
 requestAnimationFrame(frame);
 
 const hub=$('#hub'),stage=$('#stage');
 const rankable=(g,daily)=>!((g.id==='spot'||g.id==='prism'||g.id==='desk')&&!daily);
-function payRun(g,score,daily,stats,mult){
+function payRun(g,score,daily,stats,mult,act=0){
   recordMission({game:g.id,score,daily,st:stats});
-  const rw=Prog.award(g.id,stats.award!=null?stats.award:score,mult),lastSc=store.get('last_'+g.id,null);store.set('last_'+g.id,score);Stats.hit('g',g.id);
+  const rw=Prog.award(g.id,stats.award!=null?stats.award:score,mult,act),lastSc=store.get('last_'+g.id,null);store.set('last_'+g.id,score);Stats.hit('g',g.id);
   const bk='best_'+g.id,prev=store.get(bk,0),isBest=score>prev;if(isBest)store.set(bk,score);if(isBest&&prev>0)Season.add('best');if(mult>1)Season.add('feat');
   store.set('pend',null);
   return{rw,lastSc,prev,isBest};
@@ -1114,7 +1120,7 @@ function payRun(g,score,daily,stats,mult){
 // a run that ended without its result screen (left mid-run, or the tab was closed): pay what was banked at the last checkpoint
 function settleRun(p){
   const g=GAMES.find(x=>x.id===p.g);if(!g||!(p.score>0)){store.set('pend',null);return}
-  const {rw}=payRun(g,p.score,p.daily,p.stats||{},p.mult||1),nm=store.get('name','').trim(),rs=(p.stats||{}).rank!=null?p.stats.rank:p.score;
+  const {rw}=payRun(g,p.score,p.daily,p.stats||{},p.mult||1,p.act||0),nm=store.get('name','').trim(),rs=(p.stats||{}).rank!=null?p.stats.rank:p.score;
   if(nm&&rankable(g,p.daily)&&rs>0)loadRank().then(R=>R.submit(g.id,nm,rs,p.extra||'',Prog.get().lv,p.day===thaiDay()?null:['a'])).catch(()=>{});
   toast(`บันทึกรอบ ${g.title} ที่ออกกลางคันแล้ว · +${rw.coins} 🪙`);
 }
@@ -1134,7 +1140,7 @@ function startGame(id){
     onKey(fn){cur.keyFn=fn},
     get paused(){return paused||bossOn},
     // bank progress so far (e.g. each cleared level): paid out if the run ends without reaching api.end
-    checkpoint(score,extra='',daily=false,stats={}){if(cur.ended)return;cur.cp={g:g.id,score,extra,daily,stats,mult:g.id===featuredId()?2:1,day:thaiDay()};store.set('pend',cur.cp)},
+    checkpoint(score,extra='',daily=false,stats={}){if(cur.ended)return;cur.cp={g:g.id,score,extra,daily,stats,mult:g.id===featuredId()?2:1,day:thaiDay(),act:cur.act||0};store.set('pend',cur.cp)},
     intro({how,buttons}){
       const ov=document.createElement('div');ov.className='overlay';
       const first=!store.get('tut_'+g.id,false)&&TUT[g.id];store.set('tut_'+g.id,true);
@@ -1145,7 +1151,7 @@ function startGame(id){
     },
     end(score,extra='',daily=false,stats={}){
       if(cur.ended)return;cur.ended=true;
-      const mult=cur.cp?cur.cp.mult:g.id===featuredId()?2:1,{rw,lastSc,prev,isBest}=payRun(g,score,daily,stats,mult),rs=stats.rank!=null?stats.rank:score,ru=g.rankUnit||g.unit||'แต้ม';cur.rw=rw;
+      const mult=cur.cp?cur.cp.mult:g.id===featuredId()?2:1,{rw,lastSc,prev,isBest}=payRun(g,score,daily,stats,mult,cur.act||0),rs=stats.rank!=null?stats.rank:score,ru=g.rankUnit||g.unit||'แต้ม';cur.rw=rw;
       mine.forEach(f=>loops.delete(f));mine.clear();
       api.sfx('over');
       const ov=document.createElement('div');ov.className='overlay';
@@ -1153,7 +1159,7 @@ function startGame(id){
       ov.innerHTML=`<div class="panel popin res"><h2 class="res-h">${g.emoji} ${g.title}</h2>
         <div class="score">${fmt(score)}</div><div class="muted">${g.unit||'คะแนน'}${extra?' · '+extra:''}</div>
         ${isBest?'<div class="badge">🏆 สถิติใหม่!</div>':lastSc!=null&&score>lastSc?`<div class="up">📈 ดีกว่าครั้งก่อน +${fmt(score-lastSc)}</div>`:`<div class="muted" style="margin-top:6px">สถิติของคุณ ${fmt(prev)}</div>`}
-        <div class="rankline" data-a="rk"></div><div class="reward"><b>+${rw.coins} 🪙</b>${mult>1?' <i class="feat-b">×2 เกมแนะนำ</i>':''} · <b>+${rw.xp} XP</b>${Village.on()&&!rw.noBricks?(rw.bricks?` · <b>+${rw.bricks} 🧱</b>`:' · <span class="muted">🧱 วันนี้ครบ 12 ก้อนแล้ว</span>'):''}<div class="xpbar big"><i style="width:${rw.ups.length?0:rw.before.xp/needXP(rw.before.lv)*100}%"></i></div>
+        <div class="rankline" data-a="rk"></div><div class="reward"><b>+${rw.coins} 🪙</b>${rw.tp?` <i class="feat-b">⏱ เล่น ${rw.tp} นาที</i>`:''}${mult>1?' <i class="feat-b">×2 เกมแนะนำ</i>':''} · <b>+${rw.xp} XP</b>${Village.on()&&!rw.noBricks?(rw.bricks?` · <b>+${rw.bricks} 🧱</b>`:' · <span class="muted">🧱 วันนี้ครบ 12 ก้อนแล้ว</span>'):''}<div class="xpbar big"><i style="width:${rw.ups.length?0:rw.before.xp/needXP(rw.before.lv)*100}%"></i></div>
           <small>${rw.ups.length?`🎉 เลื่อนขั้นเป็น <b>Lv ${rw.after.lv} · ${Prog.title(rw.after.lv)}</b>!`:`Lv ${rw.after.lv} · ${Prog.title(rw.after.lv)} · อีก ${needXP(rw.after.lv)-rw.after.xp} XP`}</small>
           ${unlockHTML(rw)}</div>
         <div class="row"><button class="btn primary res-cta" data-a="again">${g.again||'🔁 เล่นอีกรอบ'}<span class="kbd-hint">R</span></button></div>
@@ -1200,7 +1206,7 @@ function stopGame(){
   // (owner, 18 Nov 2026: a dungeon run left through 🏠 or another screen paid nothing). Others fall back to the checkpoint.
   if(current&&current.started&&!current.ended&&current.inst&&current.inst.leave){try{current.inst.leave()}catch(e){}
     if(current.ended&&current.rw)toast(`บันทึกรอบ ${current.g.title} แล้ว · +${fmt(current.rw.coins)} 🪙`)}
-  if(current&&current.started&&!current.ended&&current.cp){current.ended=true;settleRun(current.cp)}
+  if(current&&current.started&&!current.ended&&current.cp){current.ended=true;settleRun({...current.cp,act:current.act||0})}
   if(current){current.mine.forEach(f=>loops.delete(f));current.inst&&current.inst.destroy&&current.inst.destroy();current=null}
   paused=false;const p=$('#pauseOv');p&&p.remove();
 }
