@@ -34,4 +34,4 @@ export function onValue(r,cb){const s={path:r.path,cb,q:r.q};subs.push(s);setTim
 export function onChildAdded(r,cb){const s={path:r.path,cb,child:true,seen:new Set()};subs.push(s);setTimeout(()=>notify(r.path),0);return()=>subs.splice(subs.indexOf(s),1)}
 export function push(r,v){const k=Date.now().toString(36)+Math.random().toString(36).slice(2,6);const c=ref(null,r.path+'/'+k);return v===undefined?c:set(c,v).then(()=>c)}
 export const onDisconnect=r=>({remove(){addEventListener('pagehide',()=>remove(r));return Promise.resolve()}});
-export function runTransaction(r,fn){const nv=fn(clone(getPath(r.path)));if(nv===undefined)return Promise.resolve({committed:false});return set(r,nv).then(()=>({committed:true}))}
+export function runTransaction(r,fn){const nv=fn(clone(getPath(r.path)));if(nv===undefined)return Promise.resolve({committed:false});return set(r,nv).then(()=>({committed:true,snapshot:{val:()=>clone(nv)}}))}

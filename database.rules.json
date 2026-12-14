@@ -2,8 +2,8 @@
   "rules": {
     "rooms": {
       "$room": {
-        ".read": "$room !== '_usave' && $room !== '_mkt' && $room !== '_loy2569'",
-        ".write": "$room !== '_usave' && $room !== '_mkt' && $room !== '_loy2569'",
+        ".read": "$room !== '_usave' && $room !== '_mkt' && $room !== '_loy2569' && $room !== '_fest2569'",
+        ".write": "$room !== '_usave' && $room !== '_mkt' && $room !== '_loy2569' && $room !== '_fest2569'",
         ".validate": "$room.length <= 16"
       },
       "_usave": {
@@ -35,8 +35,22 @@
           }
         }
       },
-      "_loy2569": {
+      "_fest2569": {
         ".read": true,
+        "by": {
+          "$key": {
+            ".write": true,
+            ".validate": "$key.length <= 24 && newData.hasChildren(['n','c']) && newData.child('n').isString() && newData.child('n').val().length <= 20 && newData.child('c').isNumber() && newData.child('c').val() >= (data.exists() ? data.child('c').val() : 0) + 100 && newData.child('c').val() <= (data.exists() ? data.child('c').val() : 0) + 50000"
+          }
+        },
+        "fw": {
+          "$id": {
+            ".write": "!data.exists()",
+            ".validate": "newData.hasChildren(['n','k','c','t']) && newData.child('n').isString() && newData.child('n').val().length <= 20 && newData.child('k').isString() && newData.child('k').val().length <= 24 && newData.child('c').isNumber() && newData.child('c').val() >= 0 && newData.child('c').val() <= 3 && newData.child('t').isNumber()"
+          }
+        }
+      },
+      "_loy2569": {        ".read": true,
         "k": {
           "$id": {
             ".write": true,

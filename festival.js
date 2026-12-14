@@ -52,16 +52,18 @@ const Fest = (() => {
   const snowRGB = rgb => SNOW[rgb.join(',')] || rgb;
   // plaza tree: stage 0 plain · 1 lights · 2 snow · 3 star (the office fund raises it; until then the PTR can pick with ?tree=N)
   let treeDev = null; if (ptr || local) { const q = /[?&]tree=([0-3])\b/.exec(location.search); if (q) treeDev = +q[1]; }
-  const treeStage = () => treeDev ?? 0;
+  let fundStage = 0;
+  const treeStage = () => treeDev ?? fundStage;
+  const setStage = n => { fundStage = Math.max(0, Math.min(3, n | 0)); };   // village.js sets it from the office tree fund
   const cv = {};
   function art(rows, pal = SX_PAL) {
-    const key = rows.join('|'); if (cv[key]) return cv[key];
+    const key = rows.join('|') + (pal === SX_PAL ? '' : '#' + Object.entries(pal).join()); if (cv[key]) return cv[key];
     const c = document.createElement('canvas'); c.width = Math.max(...rows.map(r => r.length)); c.height = rows.length; const g = c.getContext('2d');
     rows.forEach((r, y) => [...r].forEach((ch, x) => { if (ch !== '.' && pal[ch]) { g.fillStyle = pal[ch]; g.fillRect(x, y, 1, 1); } }));
     return (cv[key] = c);
   }
   const tree = (s = treeStage()) => art(FX_PLAZA[Math.max(0, Math.min(3, s))]);
-  return { on: () => ON, snow: () => ON, snowGrass, snowRGB, tree, treeStage, art, FROM: FEST_FROM, TO: FEST_TO };
+  return { on: () => ON, snow: () => ON, snowGrass, snowRGB, tree, treeStage, setStage, art, FROM: FEST_FROM, TO: FEST_TO };
 })();
 
 // ---- shop: room decorations (room shop, office.js SHOP) and outfits (wardrobe), sold only while the festival is on.

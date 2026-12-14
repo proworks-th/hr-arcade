@@ -545,7 +545,9 @@ def village(page, base, shot):
     if not (k1[0] >= k0[0] + 1 and abs(k1[1] - k0[1]) < .3 and k1[2] == 0 and k2[0] < k1[0] - .5 and k2[2] == 0 and k2[3] == 0):
         raise AssertionError('arrow keys wrong: ' + json.dumps([k0, k1, k2]))
     # road pickups: 3 bricks + 4 extras a day (2 x 15 coins, 1 vegetable, a clover 40); walking over one picks it up, each only once
-    fl = page.evaluate('''async () => { const D = Village._dbg, w = ms => new Promise(r => setTimeout(r, ms)), b0 = Prog.bricks().n, c0 = Prog.get().coins;
+    # (the arrow-key walk above can cross a spot, and spots move daily: start from none picked today, 14 Dec 2026)
+    fl = page.evaluate('''async () => { const D = Village._dbg, w = ms => new Promise(r => setTimeout(r, ms)), p0 = Prog.get(); if (p0.vil) { p0.vil.fp = []; Prog.put(p0); }
+      const b0 = Prog.bricks().n, c0 = Prog.get().coins;
       const veg = () => Object.values((Prog.get().farm || {}).bag || {}).reduce((a, n) => a + n, 0), v0 = veg();
       for (const f of D.floorSpots()) { for (let i = 0; i < 2; i++) { D.me.path.length = 0; D.me.x = f.x; D.me.y = f.y; await w(150); } }
       return { spots: D.floorSpots().length, got: Prog.bricks().n - b0, coins: Prog.get().coins - c0, veg: veg() - v0, fp: Prog.get().vil.fp } }''')

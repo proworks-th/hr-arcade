@@ -1161,6 +1161,93 @@ const Village = (() => {
       const x = cx + (((h % 13) - 6) * 7 + Math.sin(t / 2 + i) * 3) * S1, y = cy - u * 70 * S1; g.globalAlpha = u < .15 ? u / .15 : u > .8 ? (1 - u) / .2 : 1;
       g.fillStyle = '#ffcf6a'; g.fillRect(x - 2 * S1, y + 2 * S1, 4 * S1, 5 * S1); g.fillStyle = '#fff8e0'; g.fillText(nm, x, y); }
     g.restore(); }
+  // ---- เทศกาลปลายปี (festival.js, 13 Dec – 1 Jan): the office tree in the plaza and fireworks anyone can launch ----
+  // The tree fund: people put coins into the tree. Each tier needs coins AND different people, so one rich player can't
+  // finish it alone (_test/references-festival.md). Tiers: lights · snow · star on top · fireworks over the plaza every village night.
+  // Fireworks: 🪙 FW_PRICE a launch (a coin sink for rich players), FW_CAP a day, everyone in the village sees them.
+  const FEST_TIERS = [[50000, 4, 'ไฟประดับทั้งต้น'], [100000, 7, 'หิมะบนกิ่ง'], [150000, 10, 'ดาวทองบนยอด'], [200000, 12, 'ดอกไม้ไฟทุกค่ำ']];
+  const FEST_GIVE = [500, 1000, 5000], FW_PRICE = 1000, FW_CAP = 20, FW_LIFE = 3400, FEST_AT = [28, 19], FESTC = { festX: 'tree' }, FWC = { festX: 'fw' };
+  const FW_COL = [['ทอง', 'o', 'y', 'u'], ['แดง', 'R', 'r', 'f'], ['ฟ้า', 'C', 'c', 'i'], ['ชมพู', 'P', 'p', 'q']];   // SX_PAL letters dark · mid · light
+  const festOn = () => typeof Fest !== 'undefined' && Fest.on();
+  let festBy = {}, festFw = {}, festW = false, festBusy = false, festAmt = 1000, fwC = 0;
+  const festSum = () => Object.values(festBy).reduce((a, r) => a + (r && r.c | 0), 0), festPpl = () => Object.keys(festBy).length;
+  const festStage = (s = festSum(), pp = festPpl()) => { let n = 0; for (const [c, p] of FEST_TIERS) { if (s >= c && pp >= p) n++; else break; } return n; };
+  function festEnsure(M) { if (festW || !festOn() || !M || !M.watchFestFund) return; festW = true;
+    M.watchFestFund(v => { festBy = v || {}; Fest.setStage(Math.min(3, festStage())); if (cardL && cardL.festX) renderCard(); });
+    M.watchFireworks(v => { festFw = Object.fromEntries(Object.entries(v || {}).map(([id, f]) => [id, { ...f, id }])); }); }
+  const fwToday = () => { const p = Prog.get(), d = bkkDay(); return p.fw && p.fw.d === d ? p.fw.n | 0 : 0; };
+  const festBar = (v, max) => `<div style="height:12px;border:2px solid currentColor;border-radius:8px;background:#fff;overflow:hidden;margin:3px 0 6px"><i style="display:block;height:100%;width:${Math.min(100, Math.round(v / max * 100))}%;background:#3f9e5a"></i></div>`;
+  function festCard(c) {
+    const coins = Prog.get().coins | 0;
+    if (c.festX === 'tree') { const s = festSum(), pp = festPpl(), st = festStage(s, pp), nx = FEST_TIERS[st], mine = (festBy[myKey()] || {}).c | 0;
+      let h = `<h4>🎄 ต้นไม้ออฟฟิศ</h4><p class="muted">ช่วยกันใส่เหรียญ ต้นไม้กลางหมู่บ้านจะสวยขึ้นทีละขั้น · ทุกขั้นต้องมีทั้งเหรียญและจำนวนคนช่วย</p>`;
+      if (nx) h += `<p style="margin:6px 0 0"><b>ขั้นต่อไป: ${nx[2]}</b></p><small>🪙 ${fmtN(s)} / ${fmtN(nx[0])}</small>${festBar(s, nx[0])}<small>👥 ${pp} / ${nx[1]} คน</small>${festBar(pp, nx[1])}`;
+      else h += `<p><b>ครบทุกขั้นแล้ว 🎉</b> ดอกไม้ไฟขึ้นเหนือสวนกลางทุกค่ำจนจบเทศกาล</p>`;
+      h += `<ul style="list-style:none;padding:0;margin:4px 0">${FEST_TIERS.map(([cc, p, nm], i) => `<li>${i < st ? '✅' : '⬜'} ${nm} <small class="muted">· 🪙 ${fmtN(cc)} + ${p} คน</small></li>`).join('')}</ul>`;
+      if (!festOn()) return h + '<p>เทศกาลจบแล้ว ขอบคุณทุกคนที่ช่วยกัน</p>';
+      h += `<div class="vil-loy-sty" role="group" aria-label="จำนวนเหรียญ">${FEST_GIVE.map(a => `<button class="btn sm" type="button" data-a="festAmt" data-i="${a}" aria-pressed="${a === festAmt}">🪙 ${fmtN(a)}</button>`).join('')}</div>`;
+      h += `<button class="btn primary" type="button" data-a="festGive"${festBusy || coins < festAmt ? ' disabled' : ''}>ใส่เหรียญ ${fmtN(festAmt)} ให้ต้นไม้</button>${coins < festAmt ? `<p class="vil-need">ขาดอีก ${fmtN(festAmt - coins)}</p>` : ''}`;
+      h += `<p class="muted">${mine ? `คุณช่วยแล้ว 🪙 ${fmtN(mine)} · ` : ''}<button class="btn sm" type="button" data-a="festToFw">🎆 จุดพลุ</button></p>`;
+      const top = Object.values(festBy).filter(r => r && r.n).sort((a, b) => (b.c | 0) - (a.c | 0));
+      if (top.length) h += `<p class="vil-loy-h">ผู้ช่วย ${top.length} คน</p><p class="vil-loy-names">${top.map(r => escH(r.n)).join(' · ')}</p>`;
+      return h; }
+    if (c.festX === 'fw') { const n = fwToday();
+      let h = `<h4>🎆 จุดพลุ</h4><p class="muted">ยิงขึ้นจากสวนกลาง ทุกคนในหมู่บ้านเห็นพร้อมกัน สวยที่สุดตอนกลางคืน · ลูกละ ${fmtN(FW_PRICE)} เหรียญ</p>`;
+      h += `<div class="vil-loy-sty" role="group" aria-label="สีพลุ">${FW_COL.map((c1, i) => `<button class="btn sm" type="button" data-a="festFwC" data-i="${i}" aria-pressed="${i === fwC}">${c1[0]}</button>`).join('')}</div>`;
+      if (!festOn()) h += '<p>เทศกาลจบแล้ว</p>';
+      else if (n >= FW_CAP) h += `<p>วันนี้จุดครบ ${FW_CAP} ลูกแล้ว</p>`;
+      else h += `<button class="btn primary" type="button" data-a="festFw"${festBusy || coins < FW_PRICE ? ' disabled' : ''}>จุดพลุ · 🪙 ${fmtN(FW_PRICE)}</button>${coins < FW_PRICE ? `<p class="vil-need">ขาดอีก ${fmtN(FW_PRICE - coins)}</p>` : `<p class="muted">วันนี้จุดได้อีก ${FW_CAP - n} ลูก</p>`}`;
+      return h + `<p class="muted"><button class="btn sm" type="button" data-a="festToTree">🎄 ต้นไม้ออฟฟิศ</button></p>`; }
+    if (c.festX === 'fwOne') { const f = festFw[c.id]; return f ? `<h4>🎆 พลุของ${escH(f.n)}</h4><p class="muted">จุดจากสวนกลาง</p>` : ''; }
+    return ''; }
+  function festOpen(g) { if (g.festX === 'tree' || g.festX === 'fw') goTo(FEST_AT); openCard(g); }
+  async function festGive() { const nm = loyNm(); if (!nm) return toast('ตั้งชื่อก่อนนะ'); if (!O || !O.giveFest) return toast('ยังต่อออนไลน์ไม่ได้');
+    const a = festAmt; if ((Prog.get().coins | 0) < a) return toast(`เหรียญไม่พอ (ต้องใช้ 🪙 ${fmtN(a)})`);
+    const st0 = festStage(), first = !(festBy[myKey()] || {}).c; festBusy = true; renderCard();
+    try { const row = await O.giveFest(nm, a); if (!row) throw new Error('not saved');
+      const q = Prog.get(); q.coins -= a; Prog.put(q); if (typeof Stats !== 'undefined') Stats.econ('out_fest', a); renderBar();
+      const had = (festBy[myKey()] || {}).c | 0; festBy[myKey()] = { n: nm, c: Math.max(had, (row && row.c) | 0) };   // the saved row; the watcher may already have it, so never add twice const st1 = festStage(); Fest.setStage(Math.min(3, st1));
+      toast(`ใส่เหรียญให้ต้นไม้แล้ว −${fmtN(a)} 🪙`);
+      if (st1 > st0) feed(`🎄 ต้นไม้ออฟฟิศถึงขั้น "${FEST_TIERS[st1 - 1][2]}" แล้ว ขอบคุณ ${nm} และทุกคน`); else if (first) feed(`🎄 ${nm} ช่วยใส่เหรียญให้ต้นไม้ออฟฟิศ`); }
+    catch (e) { toast('ใส่ไม่สำเร็จ ลองใหม่อีกครั้ง'); }
+    finally { festBusy = false; if (cardL && cardL.festX) renderCard(); } }
+  async function festFire() { const nm = loyNm(); if (!nm) return toast('ตั้งชื่อก่อนนะ'); if (!O || !O.launchFirework) return toast('ยังต่อออนไลน์ไม่ได้');
+    if (fwToday() >= FW_CAP) return toast(`วันนี้จุดครบ ${FW_CAP} ลูกแล้ว`); if ((Prog.get().coins | 0) < FW_PRICE) return toast(`เหรียญไม่พอ (ต้องใช้ 🪙 ${fmtN(FW_PRICE)})`);
+    festBusy = true; renderCard();
+    try { const id = await O.launchFirework(nm, fwC); if (!id) throw new Error('no id');
+      const q = Prog.get(), d = bkkDay(); q.fw = q.fw && q.fw.d === d ? q.fw : { d, n: 0 }; const first = !q.fw.n; q.fw.n++; q.coins -= FW_PRICE; Prog.put(q);
+      if (typeof Stats !== 'undefined') Stats.econ('out_firework', FW_PRICE); renderBar();
+      festFw[id] = { id, n: nm, k: myKey(), c: fwC, t: srvNow() }; toast(`จุดพลุแล้ว −${fmtN(FW_PRICE)} 🪙`); if (first) feed(`🎆 ${nm} จุดพลุที่สวนกลาง`); }
+    catch (e) { toast('จุดไม่สำเร็จ ลองใหม่อีกครั้ง'); }
+    finally { festBusy = false; if (cardL && cardL.festX) renderCard(); } }
+  function festAct(a, b) {
+    if (a === 'festAmt') { festAmt = +b.dataset.i || 1000; return renderCard(); }
+    if (a === 'festGive') return festGive();
+    if (a === 'festFwC') { fwC = +b.dataset.i || 0; return renderCard(); }
+    if (a === 'festFw') return festFire();
+    if (a === 'festToFw') return openCard(FWC);
+    if (a === 'festToTree') return openCard(FESTC);
+  }
+  // one firework: a spark rises from the plaza for the first third, then bursts (FX_BURST frames, recoloured) and fades
+  const fwArt = {};
+  const fwImg = (f, c) => fwArt[f + ':' + c] ??= (() => { const [, d, m, l] = FW_COL[c] || FW_COL[0];
+    return Fest.art(FX_BURST[f].map(r => r.replace(/[Rrfwu]/g, ch => ch === 'R' ? '1' : ch === 'r' ? '2' : ch === 'f' ? '3' : '4')), { 1: SX_PAL[d], 2: SX_PAL[m], 3: SX_PAL[l], 4: '#ffffff' }); })();
+  function fwDraw(g, x0, y0, u, c, nm, S1, id) {   // u 0..1 through FW_LIFE; x0, y0 = burst centre in overlay px
+    if (u < .32) { const v = u / .32, y = y0 + (1 - v) * 70 * S1; g.fillStyle = '#fff3a0'; g.fillRect(x0 - S1, y - S1, 2 * S1, 3 * S1); g.globalAlpha = .5; g.fillStyle = '#ffb21f'; g.fillRect(x0 - .5 * S1, y + 2 * S1, S1, 4 * S1); g.globalAlpha = 1; return; }
+    const v = (u - .32) / .68, f = Math.min(3, Math.floor(v * 4.5)), im = fwImg(f, c), k = S1 * (2.6 + v * 1.2);
+    g.globalAlpha = v > .7 ? Math.max(0, (1 - v) / .3) : 1; g.drawImage(im, x0 - im.width * k / 2, y0 - im.height * k / 2 + v * v * 8 * S1, im.width * k, im.height * k);
+    if (nm && v < .8) { g.font = `600 ${Math.round(5 * S1)}px "IBM Plex Sans Thai",Tahoma,sans-serif`; g.textAlign = 'center'; g.fillStyle = '#fff8e0'; g.fillText(nm, x0, y0 + 14 * S1); }
+    g.globalAlpha = 1; if (id) hits.push({ l: x0 - 10 * S1, t: y0 - 10 * S1, w: 20 * S1, h: 20 * S1, hit: { festX: 'fwOne', id } }); }
+  function festOverlay() {
+    const now = srvNow(), S1 = S(), cx = 28.5 * T, top = 13 * T, fy = y => Math.max(70 * dpr + 10 * S1, sy(y));   // just above the tree, never above the screen
+    for (const f of Object.values(festFw)) { const u = (now - (f.t || now)) / FW_LIFE; if (u < -.02 || u >= 1) continue; const h = hashS(f.id);
+      fwDraw(ctx, sx(cx + ((h % 11) - 5) * 9), fy(top - ((h >> 4) % 5) * 6), Math.max(0, u), f.c | 0, f.n, S1, f.id); }
+    if (festStage() >= 4 && loyNight()) { const t = now / 1000;   // the top tier: a show every village night
+      for (let j = 0; j < 3; j++) { const n = Math.floor(t / 1.4) - j, u = (t / 1.4 - Math.floor(t / 1.4) + j) / 2.4; if (u > 1) continue; const r = hashS('fs' + n);
+        fwDraw(ctx, sx(cx + ((r % 13) - 6) * 12), fy(top - 8 - ((r >> 4) % 6) * 7), u, r % 4, '', S1, ''); } }
+    const st = festStage();
+    pill(sx(cx), sy(13 * T), `🎄 ต้นไม้ออฟฟิศ · ${st < 4 ? `ขั้น ${st}/4` : 'ครบแล้ว'}`, { fs: 10, bg: '#e2f5e4', line: '#2f7a45', hit: FESTC });   // above the tree top
+    pill(sx(26.2 * T), sy(18.6 * T), '🎆 จุดพลุ', { fs: 10, bg: '#fff1c4', hit: FWC }); }   // beside the path below the plaza, clear of where you stand
   // ---- ทำกระทง: the mini game at the table. Five layers slide over the water, each narrower and faster; tap to drop.
   // A layer whose middle lands past the edge of the one below falls in the water ("ตกน้ำ!") and you drop it again,
   // which eats the 25 s. Gusts of wind push the sliding layer; one surprise a game (a frog hops on and nudges the stack, or
@@ -1278,6 +1365,7 @@ const Village = (() => {
     if (cardL === ARCC) { cardEl.innerHTML = X + arcListCard(); cardEl.hidden = false; return; }
     if (cardL === LOYC) { if (loyTyping()) return; cardEl.innerHTML = X + loyCard(); cardEl.hidden = false; return; }
     if (cardL.fx) { const h = typeof Forest !== 'undefined' ? Forest.card(cardL) : ''; if (!h) return closeCard(); cardEl.innerHTML = X + h; cardEl.hidden = false; return; }   // 🌲 forest.js
+    if (cardL.festX) { const h = festCard(cardL); if (!h) return closeCard(); cardEl.innerHTML = X + h; cardEl.hidden = false; return; }   // 🎄 festival
     if (cardL.loyX) { const h = loyXCard(cardL); if (!h) return closeCard(); cardEl.innerHTML = X + h; cardEl.hidden = false; return; }
     if (cardL.loyK) { const k = loyK[cardL.loyK]; if (!k) return closeCard(); cardEl.innerHTML = X + loyKCard(k); cardEl.hidden = false; return; }
     if (cardL.npc != null) { cardEl.innerHTML = X + npcCard(cardL.npc); cardEl.hidden = false; return; }
@@ -1319,6 +1407,7 @@ const Village = (() => {
   function cardAct(a, b) {
     if (a === 'close') return closeCard();
     if (a.startsWith('loy')) return loyAct(a, b);
+    if (a.startsWith('fest')) return festAct(a, b);
     if (a === 'fxPull') return;   // forest.js pulls on pointerdown (timing)
     if (a.startsWith('fx')) return typeof Forest !== 'undefined' && Forest.act(a, b);
     if (a === 'adopt') return adopt(); if (a === 'feed') return feedPet(b && b.dataset.k); if (a === 'rename') return renamePet(); if (a === 'coat') return dyePet(b && b.dataset.k); if (a === 'dye') return dyePet(b && b.dataset.k, true);
@@ -1476,6 +1565,7 @@ const Village = (() => {
     if (g === 'board') { goTo(nearestWalk(BOARD[0], BOARD[1] + 1)); openCard(BOARDC); return; }
     if (g === LOYC) return loyOpen();
     if (g && g.fx) return typeof Forest !== 'undefined' && Forest.tap(g);
+    if (g && g.festX) return festOpen(g);
     if (g && g.loyX) return loyXOpen(g);
     if (g && g.loyK) { if (loyK[g.loyK]) openCard({ loyK: g.loyK }); return; }
     if (g && g.npc != null && W) { W.talk(g.npc); return; }
@@ -1580,6 +1670,7 @@ const Village = (() => {
         pill(sx(33.5 * T), sy(15 * T), '🪷 ลอยกระทงที่บึงหมู่บ้าน →', { fs: 10, bg: '#fff8d6', hit: LOYC });
         pill(sx(28.5 * T), sy(19.4 * T), 'ปล่อยโคมลอย', { fs: 10, bg: '#ffe9c4', hit: LANTC }); }
       if (loyOn() || DEV) loyLantDraw(ctx);
+      if (festOn()) festOverlay();
       if (loyOn()) pill(sx(TABLE[0] * T + 8), sy(TABLE[1] * T - 6), 'ทำกระทง', { fs: 10, bg: '#fff8d6', hit: MAKEC });
       if (loyPhase() === 'clean' && loyAllK) { const n = loyLeft().length; if (n) pill(sx(71.5 * T), sy(16.6 * T), `เก็บกระทงหลังงาน · เหลือ ${fmtN(n)}`, { fs: 10, bg: '#fff8d6', hit: CLEANC }); }
       if (loyPost()) pill(sx(PLAQUE[0] * T + 8), sy(PLAQUE[1] * T - 12), 'ป้ายลอยกระทง 2569', { fs: 10, bg: '#ffe0ea', line: '#d14d72', hit: PLAQUEC });
@@ -1702,7 +1793,7 @@ const Village = (() => {
   function start() {
     if (started) return; started = true; for (const y of Object.keys(PET_TYPES)) petImg(y).src = PET_TYPES[y].src;
     startWorld().catch(e => { console.warn('village engine fallback', e); startOld(); });
-    loadOnline().then(M => { O = M; send(true); M.watchOffset(v => offset = v || 0); M.watchOnline(l => { people = l; syncOthers(); }); if (M.watchLots) M.watchLots(applyLots); hookFarm(); loyWatch(M); }).catch(() => {});
+    loadOnline().then(M => { O = M; send(true); M.watchOffset(v => offset = v || 0); M.watchOnline(l => { people = l; syncOthers(); }); if (M.watchLots) M.watchLots(applyLots); hookFarm(); loyWatch(M); festEnsure(M); }).catch(() => {});
   }
   // the Loy Krathong event popup no longer opens by itself (owner, 1 Dec 2026): opening the game shows only the
   // usual "มีอะไรใหม่" update popup. The clean-up still runs from the village bar; the PTR panel can still show it.
