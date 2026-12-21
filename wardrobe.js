@@ -34,6 +34,7 @@ const ACC_LADDER = { lotus: 'พ.ย.', santa: 'ธ.ค.' };   // only from the 
 const ACC_PRICE = { straw: 90, bow: 140, mask: 160, nurse: 220, cap: 60, flower: 120, glasses: 180, phones: 250, party: 300, cat: 360, shades: 420, chef: 500, tophat: 600, laurel: 750, crown: 1000, halo: 1500 };
 // palette letters each accessory lets you recolour → DYE shade (0 light · 1 mid · 2 dark)
 const ACC_DYE = {cap:{r:1,R:2},flower:{p:1},glasses:{l:0},phones:{B:1},party:{p:1},cat:{c:2,p:1},chef:{S:1},tophat:{r:1},beanie:{b:1,B:2},bunny:{p:1},santa:{r:1,R:2},straw:{r:1,R:2},bow:{r:1,R:2},mask:{l:0,b:1},nurse:{B:1}};
+const FEST_ONLY = id => typeof FEST_ACC_PRICE !== 'undefined' && !!FEST_ACC_PRICE[id];   // winter outfits, sold only in the festival
 const accSplit = v => { const [id, c] = String(v || '').split('~'); return [id, +c || 0]; };
 const accPal = (id, c) => typeof dyePal === 'function' ? dyePal(PXA_PAL, ACC_DYE[id], c) : PXA_PAL;
 // head-top row inside the 16×32 frame (adam is a pixel taller) and the 1-px bob of the idle / run cycles
@@ -71,12 +72,14 @@ const Wardrobe = (() => {
     if (n) Prog.put(p);
   }
   const owns = (p, id) => !!ACC[id] && !!st(p).own[id];
-  const price = id => ACC_PRICE[id] || 0;
+  const fest = id => typeof festSell === 'function' && festSell(id);   // winter outfits (festival.js): any level, festival only
+  const price = id => ACC_PRICE[id] || (fest(id) ? FEST_ACC_PRICE[id] : 0);
+  const canBuy = (p, id) => !!ACC[id] && !owns(p, id) && ((ACC[id][2] && p.lv >= ACC[id][2]) || fest(id));
   // level accessories at or under lv that you can buy but don't own yet
   const buyable = lv => { mig(); const p = Prog.get(); return Object.keys(ACC).filter(id => ACC[id][2] && ACC[id][2] <= lv && !owns(p, id)); };
   function buy(id) {
     mig(); const p = Prog.get(), a = st(p), A = ACC[id], c = price(id);
-    if (!A || !c || owns(p, id) || p.lv < A[2] || p.coins < c) return false;
+    if (!A || !c || !canBuy(p, id) || p.coins < c) return false;
     p.coins -= c; typeof Stats !== 'undefined' && Stats.econ('out_wardrobe', c); a.own[id] = 1; a[A[0]] = id; Prog.put(p);
     if (typeof SFX !== 'undefined' && SFX.level) SFX.level();
     toast(`👕 ซื้อ ${A[1]} แล้ว`); return true;
@@ -104,16 +107,16 @@ const Wardrobe = (() => {
     raf = requestAnimationFrame(loop);
     function draw() {
       const p = Prog.get(), a = st(p);
-      const tile = id => { const A = ACC[id], has = owns(p, id), on = a[A[0]] === id, c = price(id), sell = !has && A[2] && p.lv >= A[2];
+      const tile = id => { const A = ACC[id], has = owns(p, id), on = a[A[0]] === id, c = price(id), sell = canBuy(p, id);
         if (sell) return `<button class="wd-it buy${p.coins < c ? ' short' : ''}"${p.coins < c ? ' disabled' : ''} data-a="${id}" title="${A[1]}"><img src="${icon(id)}" alt=""><small>${A[1]}</small><small><b>${p.coins < c ? `ขาด ${fmt(c - p.coins)} 🪙` : `🪙 ${fmt(c)} ซื้อ`}</b></small></button>`;
-        return `<button class="wd-it${has ? '' : ' no'}${on ? ' on' : ''}" data-a="${id}" title="${A[1]}"><img src="${icon(has ? withCol(a, id) : id)}" alt=""><small>${has ? A[1] : A[2] ? `🔒 Lv ${A[2]}` : ACC_LADDER[id] ? '🎫 Pass' : '🎰 กาชา'}</small></button>`; };
+        return `<button class="wd-it${has ? '' : ' no'}${on ? ' on' : ''}" data-a="${id}" title="${A[1]}"><img src="${icon(has ? withCol(a, id) : id)}" alt=""><small>${has ? A[1] : A[2] ? `🔒 Lv ${A[2]}` : ACC_LADDER[id] ? '🎫 Pass' : FEST_ONLY(id) ? '🎄 เทศกาล' : '🎰 กาชา'}</small></button>`; };
       const dyeRow = slot => { const id = a[slot]; if (!id || !owns(p, id) || !ACC_DYE[id] || typeof DYE === 'undefined') return '';
         const cur = a.col[id] || 0;
         return `<div class="dye-row" role="group" aria-label="สี${ACC[id][1]}"><span>🎨 สี${ACC[id][1]}${typeof DYE_COST !== 'undefined' && DYE_COST ? ` <small>🪙 ${DYE_COST}</small>` : ''}</span>${DYE.map((d, c) => `<button class="dye${cur === c ? ' on' : ''}" data-dye="${c}" data-id="${id}" title="${d ? d[0] : 'สีเดิม'}" aria-label="${d ? d[0] : 'สีเดิม'}" style="background:${d ? d[2] : 'conic-gradient(#fc5c46 0 25%,#f8d239 0 50%,#61af5f 0 75%,#447bce 0)'}"></button>`).join('')}</div>`; };
       const ids = Object.keys(ACC).sort((x, y) => (ACC[x][2] || 99) - (ACC[y][2] || 99));
       B.innerHTML = `<p class="muted" style="margin:6px 0;text-align:center">🪙 ${fmt(p.coins)}</p><h3>ตัวละคร</h3><div class="wd-row">${MI_PEOPLE.map(w => `<button class="wd-who${p.who === w ? ' on' : ''}" data-w="${w}"><img src="assets/mi/${w}_down.png" alt="${w}"></button>`).join('')}</div>
         <h3>บนหัว</h3><div class="wd-grid"><button class="wd-it${a.h ? '' : ' on'}" data-a="" data-s="h"><span>✖</span><small>ไม่ใส่</small></button>${ids.filter(i => ACC[i][0] === 'h').map(tile).join('')}</div>${dyeRow('h')}
-        <h3>แว่น</h3><div class="wd-grid"><button class="wd-it${a.f ? '' : ' on'}" data-a="" data-s="f"><span>✖</span><small>ไม่ใส่</small></button>${ids.filter(i => ACC[i][0] === 'f').map(tile).join('')}</div>${dyeRow('f')}`;
+        <h3>${ACC.scarf ? 'แว่น · ผ้าพันคอ' : 'แว่น'}</h3><div class="wd-grid"><button class="wd-it${a.f ? '' : ' on'}" data-a="" data-s="f"><span>✖</span><small>ไม่ใส่</small></button>${ids.filter(i => ACC[i][0] === 'f').map(tile).join('')}</div>${dyeRow('f')}`;
       B.querySelectorAll('[data-w]').forEach(b => b.onclick = () => { const p2 = Prog.get(); p2.who = b.dataset.w; Prog.put(p2); draw(); });
       B.querySelectorAll('[data-dye]').forEach(b => b.onclick = () => { const p2 = Prog.get(), a2 = st(p2), id = b.dataset.id, c = +b.dataset.dye;
         if ((a2.col[id] || 0) === c) return;
@@ -123,8 +126,8 @@ const Wardrobe = (() => {
       B.querySelectorAll('[data-a]').forEach(b => b.onclick = () => { const p2 = Prog.get(), a2 = st(p2), id = b.dataset.a;
         if (!id) { a2[b.dataset.s] = ''; Prog.put(p2); return draw(); }
         if (!owns(p2, id)) { const A = ACC[id];
-          if (A[2] && p2.lv >= A[2]) { if (p2.coins < price(id)) toast(`เหรียญไม่พอ — ขาด ${fmt(price(id) - p2.coins)} 🪙`); else if (buy(id)) draw(); return; }
-          toast(A[2] ? `🔒 ถึง Lv ${A[2]} แล้วซื้อ ${A[1]} ได้` : ACC_LADDER[id] ? `🎫 ${A[1]} ได้จาก Season Pass เดือน ${ACC_LADDER[id]} เท่านั้น` : `🎰 ${A[1]} มีเฉพาะในตู้กาชา`); return; }
+          if (canBuy(p2, id)) { if (p2.coins < price(id)) toast(`เหรียญไม่พอ — ขาด ${fmt(price(id) - p2.coins)} 🪙`); else if (buy(id)) draw(); return; }
+          toast(A[2] ? `🔒 ถึง Lv ${A[2]} แล้วซื้อ ${A[1]} ได้` : ACC_LADDER[id] ? `🎫 ${A[1]} ได้จาก Season Pass เดือน ${ACC_LADDER[id]} เท่านั้น` : FEST_ONLY(id) ? `🎄 ${A[1]} ขายเฉพาะช่วงเทศกาลปลายปี` : `🎰 ${A[1]} มีเฉพาะในตู้กาชา`); return; }
         a2[ACC[id][0]] = a2[ACC[id][0]] === id ? '' : id; Prog.put(p2); draw(); });
     }
     draw();

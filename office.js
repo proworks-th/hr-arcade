@@ -118,7 +118,7 @@ const STYLES = [['wall_mint', 0, 1], ['wall_yellow', 50, 1], ['wall_pink', 80, 2
 const SHOP_KIND = Object.fromEntries(SHOP.map(s => [s[0], s[1]]));
 // shop filter chips: [id, label]; catOf() sorts every catalogue item into one of them
 const SHOP_CATS = [['all', 'ทั้งหมด'], ['new', '✨ ใหม่'], ['seat', '🪑 ที่นั่ง'], ['desk', '🖥️ โต๊ะ'], ['store', '🗄️ ตู้/ชั้น'], ['plant', '🌿 ต้นไม้'], ['light', '💡 โคมไฟ'], ['deco', '🧸 ของแต่ง'], ['wall', '🖼️ ติดผนัง']];
-const SHOP_NEW = n => n.startsWith('dx_');
+const SHOP_NEW = n => n.startsWith('dx_') || n.startsWith('fx_');   // fx_ = festival decorations (festival.js)
 function catOf(n, k) {
   if (k === 'w') return 'wall';
   if (/^(chair|armchair|sofa|bench|cushion)_|^dx_(beanbag|rollchair|bamboo)$/.test(n)) return 'seat';

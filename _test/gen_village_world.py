@@ -56,7 +56,8 @@ i = s.rindex(tail); s = s[:i] + "@@API@@\n})();"
 rep("const S = Object.fromEntries(await Promise.all(['grass', 'house', 'maple', 'fences'].map(async n => [n, await img('farmrpg/' + n + '.png')])));",
     "// Tiny Farm RPG by Maeve Devs: the four sheets packed into one atlas (credit kept on screen; the raw pack is not shipped)\n"
     "const ATL = await img('assets/village/maeve-atlas.png'), cutA = (y, w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(ATL, 0, y, w, h, 0, 0, w, h); return c; };\n"
-    "const S = { grass: cutA(0, 192, 64), house: cutA(64, 224, 112), maple: cutA(176, 160, 48), fences: cutA(224, 48, 80) };")
+    "const S = { grass: cutA(0, 192, 64), house: cutA(64, 224, 112), maple: cutA(176, 160, 48), fences: cutA(224, 48, 80) };\n"
+    "if (typeof Fest !== 'undefined' && Fest.snow()) S.grass = Fest.snowGrass(S.grass);   // festival (festival.js): snow on the ground")
 rep("await img('kenney/' + (n === 'cursor' ? 'cursor-pixel-pack' : 'tiny-' + n) + '/tilemap_packed.png')", "await img('assets/village/kenney-' + n + '.png')")
 rep("const ktc = {};", "K.town = await img('assets/village/tinytown.png');   // Kenney Tiny Town (CC0): the forest's stone arch, wall, logs, mushrooms\nconst ktc = {};")
 rep("img('../assets/mi/chars/' + w + '_' + a + '.png')", "img('assets/mi/chars/' + w + '_' + a + '.png')")

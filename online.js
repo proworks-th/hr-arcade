@@ -247,6 +247,14 @@ export function sinkLoy(id){return FIREBASE_CONFIG?remove(ref(db(),LOY+'/k/'+loy
 // clean-up: claim krathong id for me; resolves true when it was still there to pick up
 export async function pickLoy(id,name){if(!FIREBASE_CONFIG||!name)return false;
   const r=await runTransaction(ref(db(),LOY+'/c/'+loyId(id)),c=>c?undefined:{k:nameKey(name),n:String(name).trim().slice(0,20),t:Date.now()});return !!r.committed}
+// เทศกาลปลายปี 13 Dec 2026 – 1 Jan 2027 (rooms/_fest2569): by/{key} = {n, c = coins this person put into the office tree},
+// fw/{id} = fireworks launched {n,k,c colour 0–3,t}. The tree's total and its people count are summed from by.
+const FEST='rooms/_fest2569';
+export function watchFestFund(cb){return FIREBASE_CONFIG?onValue(ref(db(),FEST+'/by'),s=>cb(s.val()||{})):()=>{}}
+export async function giveFest(name,amt){if(!FIREBASE_CONFIG||!name)return false;const n=String(name).trim().slice(0,20),a=Math.max(100,Math.min(50000,amt|0));
+  const r=await runTransaction(ref(db(),FEST+'/by/'+nameKey(name)),c=>({n,c:((c&&c.c)||0)+a}));return r.committed?((r.snapshot&&r.snapshot.val())||{n,c:a}):false}
+export function watchFireworks(cb){return FIREBASE_CONFIG?onValue(query(ref(db(),FEST+'/fw'),limitToLast(30)),s=>cb(s.val()||{})):()=>{}}
+export async function launchFirework(name,c){if(!FIREBASE_CONFIG||!name)return null;const r=await push(ref(db(),FEST+'/fw'),{n:String(name).trim().slice(0,20),k:nameKey(name),c:Math.max(0,Math.min(3,c|0)),t:serverTimestamp()});return r.key}
 export function watchMkt(cb){return FIREBASE_CONFIG?onValue(ref(db(),'rooms/_mkt/o'),s=>cb(s.val()||{})):()=>{}}
 export function watchNpc(cb){return FIREBASE_CONFIG?onValue(ref(db(),'rooms/_mkt/bt'),s=>cb(s.val()||{})):()=>{}}
 export async function mktPut(o){const r=await push(ref(db(),'rooms/_mkt/o'),{s:o.s,c:String(o.c).slice(0,4),q:o.q|0,l:o.q|0,p:o.p|0,k:o.k,n:String(o.n).trim().slice(0,20),d:Math.max(1,Math.min(24,o.d|0||24)),t:serverTimestamp()});return r.key}
