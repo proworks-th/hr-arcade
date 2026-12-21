@@ -346,6 +346,8 @@ function lot(L) {
   if (has('m')) at(SIGN, (X + 3) * T + 10, by + 14);
   if (has('p')) at(JAR, (X + 4) * T + 8, by + 12);
   if (has('t')) tree(X - 1, Y + 2, 'sap');
+  if (typeof Fest !== 'undefined' && Fest.on()) for (const [k, sx] of [['s', X * T + 9], ['S', X * T + 26]]) {   // ⛄ festival yard snowmen, left of the door
+    const im = has(k) && Fest.yard(k); if (im) add(by + 12, g => g.drawImage(im, sx - (im.width >> 1), by + 13 - im.height), { shadow: [sx, by + 12, 8] }); }
   if (L.stage === 5) { at(LANTERN, (X + 4) * T + 12, by + 2); glows.push([(X + 4) * T + 12, by - 18, 22, .6]);
     add(by + .5, g => { const dx = cx - 1, dy = by - 22; g.fillStyle = '#2f6f2a'; g.beginPath(); g.arc(dx, dy, 4, 0, 7); g.fill(); g.fillStyle = '#5fae4a'; g.beginPath(); g.arc(dx, dy, 3, 0, 7); g.fill();
       g.fillStyle = '#e05a5a'; g.fillRect(dx - 1, dy + 2, 3, 2); }); }
@@ -391,13 +393,13 @@ const BED_F = sprite(30, 12, (g, r) => { r(0, 2, 30, 10, O); r(1, 3, 28, 8, '#7a
 putS(SALA, 23, 12); places.push([24.6 * T, 9.9 * T, '🛕 ศาลา']);
 add(16 * T + 15, (g, t) => { const x = PARK.cx * T + 8, y = 16 * T + 10;
   if (typeof Fest !== 'undefined' && Fest.on()) {   // festival: the office tree stands where the fountain is (stage from Fest)
-    const tr = Fest.tree(); g.drawImage(tr, Math.round(x - tr.width / 2), y + 4 - tr.height); return; }
+    const tr = Fest.tree(); g.drawImage(tr, Math.round(x - tr.width / 2), y + 4 - tr.height); if (Fest.treeLights) Fest.treeLights(g, t, x, y + 4, false); return; }
   g.fillStyle = O; g.beginPath(); g.ellipse(x, y, 28, 12, 0, 0, 7); g.fill(); g.fillStyle = '#aab3c0'; g.beginPath(); g.ellipse(x, y, 27, 11, 0, 0, 7); g.fill();
   g.fillStyle = '#3f86c4'; g.beginPath(); g.ellipse(x, y - 1, 23, 8, 0, 0, 7); g.fill(); g.fillStyle = '#7fd3ff'; g.fillRect(x - 13 + Math.round(Math.sin(t * 2) * 3), y - 3, 5, 1);
   g.fillStyle = O; g.fillRect(x - 3, y - 18, 6, 17); g.fillStyle = '#d3d7df'; g.fillRect(x - 2, y - 17, 4, 15); g.fillStyle = O; g.fillRect(x - 7, y - 20, 14, 4); g.fillStyle = '#d3d7df'; g.fillRect(x - 6, y - 19, 12, 2);
   g.fillStyle = '#bfe9ff'; for (let i = 0; i < 6; i++) { const a = (t * 1.8 + i / 6) % 1, dx = (i % 2 ? 1 : -1) * (2 + a * 11); g.fillRect(x + dx, y - 22 - Math.sin(a * Math.PI) * 9 + a * 12, 2, 2); } },
   { shadow: [PARK.cx * T + 8, 16 * T + 12, 28] });
-setBlk(27, 16, 1); setBlk(28, 16, 1); setBlk(29, 16, 1); places.push([PARK.cx * T + 8, 14.2 * T, '⛲ สวนกลางหมู่บ้าน']);
+setBlk(27, 16, 1); setBlk(28, 16, 1); setBlk(29, 16, 1); places.push([PARK.cx * T + 8, (typeof Fest !== 'undefined' && Fest.on() ? 11.4 : 14.2) * T, '⛲ สวนกลางหมู่บ้าน']);   // festival: above the tall tree
 places.push([31.5 * T, 23.7 * T, '🪷 สระบัว']);   // 18 Nov 2026: Loy Krathong happens on the east pond   // below the pond, clear of the fountain
 // the landing: a small wooden deck with steps, where you stand to float a krathong
 const DECK = sprite(34, 16, (g, r) => { r(0, 0, 34, 11, O); r(1, 1, 32, 9, '#c4864f'); for (let x = 6; x < 33; x += 5) r(x, 1, 1, 9, '#8a5a36'); r(1, 1, 32, 2, '#e0a56c');
@@ -759,6 +761,7 @@ function frame(now, fixed) {
     g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.translate(-ox, -oy);
     if (hour >= 18 || hour < 6) { g.globalCompositeOperation = 'lighter';
       for (const [x, y, r, a] of glows) { if (x < sr.x || x > sr.x + sr.w || y < sr.y || y > sr.y + sr.h) continue; const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, `rgba(255,196,110,${a})`); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2); }
+      if (!scene && typeof Fest !== 'undefined' && Fest.on() && Fest.treeLights) Fest.treeLights(g, gameT, PARK.cx * T + 8, 16 * T + 14, true);   // festival tree lights shine at night
       g.globalCompositeOperation = 'source-over'; } }
   const scr = (x, y) => [(x - ox) * SC, (y - oy) * SC], show = (el, sx, sy, ok) => { el.style.display = ok && sx > -80 && sx < innerWidth + 80 && sy > 0 && sy < innerHeight ? '' : 'none'; el.style.left = sx + 'px'; el.style.top = sy + 'px'; };
   for (const P of people) { const [sx, sy] = scr(P.px, P.py - 31); show(P.el, sx, sy, sceneOf(cellOf(P)) === scene); }
