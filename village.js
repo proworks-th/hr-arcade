@@ -54,6 +54,8 @@ const Village = (() => {
     brown: ['น้ำตาล', '#8a5a3c'], pink: ['ชมพู', '#e98bab'], teal: ['เขียวน้ำทะเล', '#3f9e9b'], navy: ['กรมท่า', '#3d4f8a'] };
   const WALLS = { wood: ['ไม้', '#c98b54'], stone: ['หิน', '#aab3c0'], white: ['ขาว', '#efe7da'], yellow: ['เหลือง', '#f2cf63'], mint: ['มิ้นต์', '#a9dcc4'], peach: ['พีช', '#f4b38c'] };
   const XTRA = { t: ['🌳', 'ต้นไม้'], p: ['🏺', 'โอ่ง'], m: ['🪧', 'ป้ายชื่อ'], f: ['🪵', 'รั้ว'], o: ['🌼', 'ดอกไม้'] };
+  // festival.js: two yard snowmen during the festival only (after it, they stop drawing and drop off at the next change)
+  if (typeof Fest !== 'undefined' && Fest.on()) Object.assign(XTRA, { s: ['⛄', 'ตุ๊กตาหิมะหมวกสูง'], S: ['⛄', 'ตุ๊กตาหิมะหมวกไหมพรม'] });
   const PAINT = 300, ITEM = 200, RK = Object.keys(ROOFS), WK = Object.keys(WALLS);
   const roofOf = L => ROOFS[L.rc] ? L.rc : L.id % 2 === 0 ? 'red' : 'blue', wallOf = L => WALLS[L.wc] ? L.wc : L.h === 2 ? 'stone' : 'wood';
   const HELP_H = 2, HELP_CAP = 5, HELP_PAY = 5, FLOOR_N = 3;
@@ -1239,14 +1241,14 @@ const Village = (() => {
     if (nm && v < .8) { g.font = `600 ${Math.round(5 * S1)}px "IBM Plex Sans Thai",Tahoma,sans-serif`; g.textAlign = 'center'; g.fillStyle = '#fff8e0'; g.fillText(nm, x0, y0 + 14 * S1); }
     g.globalAlpha = 1; if (id) hits.push({ l: x0 - 10 * S1, t: y0 - 10 * S1, w: 20 * S1, h: 20 * S1, hit: { festX: 'fwOne', id } }); }
   function festOverlay() {
-    const now = srvNow(), S1 = S(), cx = 28.5 * T, top = 13 * T, fy = y => Math.max(70 * dpr + 10 * S1, sy(y));   // just above the tree, never above the screen
+    const now = srvNow(), S1 = S(), cx = 28.5 * T, top = 11 * T, fy = y => Math.max(70 * dpr + 10 * S1, sy(y));   // just above the tree, never above the screen
     for (const f of Object.values(festFw)) { const u = (now - (f.t || now)) / FW_LIFE; if (u < -.02 || u >= 1) continue; const h = hashS(f.id);
       fwDraw(ctx, sx(cx + ((h % 11) - 5) * 9), fy(top - ((h >> 4) % 5) * 6), Math.max(0, u), f.c | 0, f.n, S1, f.id); }
     if (festStage() >= 4 && loyNight()) { const t = now / 1000;   // the top tier: a show every village night
       for (let j = 0; j < 3; j++) { const n = Math.floor(t / 1.4) - j, u = (t / 1.4 - Math.floor(t / 1.4) + j) / 2.4; if (u > 1) continue; const r = hashS('fs' + n);
         fwDraw(ctx, sx(cx + ((r % 13) - 6) * 12), fy(top - 8 - ((r >> 4) % 6) * 7), u, r % 4, '', S1, ''); } }
     const st = festStage();
-    pill(sx(cx), sy(13 * T), `🎄 ต้นไม้ออฟฟิศ · ${st < 4 ? `ขั้น ${st}/4` : 'ครบแล้ว'}`, { fs: 10, bg: '#e2f5e4', line: '#2f7a45', hit: FESTC });   // above the tree top
+    pill(sx(cx + 3.4 * T), sy(14.2 * T), `🎄 ต้นไม้ออฟฟิศ · ${st < 4 ? `ขั้น ${st}/4` : 'ครบแล้ว'}`, { fs: 10, bg: '#e2f5e4', line: '#2f7a45', hit: FESTC });   // beside the tall tree, clear of its star
     pill(sx(26.2 * T), sy(18.6 * T), '🎆 จุดพลุ', { fs: 10, bg: '#fff1c4', hit: FWC }); }   // beside the path below the plaza, clear of where you stand
   // ---- ทำกระทง: the mini game at the table. Five layers slide over the water, each narrower and faster; tap to drop.
   // A layer whose middle lands past the edge of the one below falls in the water ("ตกน้ำ!") and you drop it again,

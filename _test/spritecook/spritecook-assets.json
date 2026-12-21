@@ -1,0 +1,55 @@
+{
+ "note": "SpriteCook festival tests 9 Dec 2026, model pixel-engine-image-v1 (6 credits each), palette = SX_PAL from season-art.js. Free plan: 4 credits left. 21 Dec: last 4 credits spent on 2 snowman variations, gpt-image-2 quality low (2 credits each). Credits now 0.",
+ "assets": [
+  {
+   "file": "snowman_16x24.png",
+   "asset_id": "ef1bee16-bf11-4bf4-bc07-800e3a258bd3",
+   "label": "festival snowman 16x24",
+   "verdict": "good - used as yard extra s (21 Dec)"
+  },
+  {
+   "file": "santa_hat_16.png",
+   "asset_id": "940532a8-9ac8-41f7-bc98-d688e72771cd",
+   "label": "santa hat icon 16x16",
+   "verdict": "good"
+  },
+  {
+   "file": "lights_32x16.png",
+   "asset_id": "f207040c-568f-477d-b922-a6481ad98a90",
+   "label": "house lights 32x16",
+   "verdict": "reject - replaced by lights_hand.txt"
+  },
+  {
+   "file": "gifts_16.png",
+   "asset_id": "803c9b29-2364-4ceb-946d-a8e565aca262",
+   "label": "gift pile 16x16",
+   "verdict": "ok, a bit busy"
+  },
+  {
+   "file": "scarf_16.png",
+   "asset_id": "7b37f97e-b12a-4f84-baa1-e47c81897c4e",
+   "label": "scarf icon 16x16",
+   "verdict": "reject - reads as a creature"
+  },
+  {
+   "file": "sleigh_32x24.png",
+   "asset_id": "285d4303-5172-4195-94f2-01444ebb8d19",
+   "label": "sleigh lot decoration 32x24",
+   "verdict": "very good"
+  },
+  {
+   "file": "snowman2_a.png",
+   "asset_id": "815d0381-c856-4825-8d7b-0af1b1bd7166",
+   "sha12": "80301b0a56e6",
+   "label": "yard snowman 2 (gpt-image-2 low)",
+   "verdict": "used - green beanie snowman, shrunk to snowman2_yard.png (21x29, 40 colours) = yard extra S"
+  },
+  {
+   "file": "snowman2_b.png",
+   "asset_id": "e4569e3f-b18c-4303-accb-34d16b4dd6e2",
+   "sha12": "be1c1cbf9af9",
+   "label": "yard snowman 2 (gpt-image-2 low)",
+   "verdict": "good, not used (near twin of a)"
+  }
+ ]
+}
