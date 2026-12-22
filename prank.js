@@ -178,7 +178,7 @@ const Prank = (() => {
       O.pushFeed(`👣 มีคนแอบเข้าห้องของ ${target.n}! ใครกันนะ…`); P.paint(); return true;
     },
     setOff(v) { store.set('prankOff', !!v); loadOnline().then(O => O.prankOff(key(O), !!v)).catch(() => {}); P.paint(); },
-    paint() { const b = document.getElementById('prankBtn'); if (b) b.classList.toggle('dot', P.dot()); if (typeof Village !== 'undefined' && Village.on()) Village.nav(); },
+    paint() { const b = document.getElementById('prankBtn'); if (b) b.classList.toggle('dot', P.dot()); if (typeof Village !== 'undefined' && Village.on()) { Village.nav(); Village.hud(); } },
     go(make) { window.prankMake = make || null; startGame('prank'); },
     popup(quiet) {
       if (!human || seenPop === human.id || store.get('prankPop', '') === human.id) return;

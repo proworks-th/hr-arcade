@@ -970,7 +970,12 @@ def prank(page, base, shot):
         page.wait_for_selector('.pk-end', timeout=3000)
 
     before = page.evaluate("() => [Prog.get().coins, JSON.stringify(Prog.get().room)]")
-    page.evaluate("Prank.go()")
+    # entry a player can see without hunting: the labelled button under the name card, inside the screen and on top
+    page.wait_for_selector('.vm-pk.on', timeout=8000)
+    if not page.evaluate("() => { const b = document.querySelector('.vm-pk'), r = b.getBoundingClientRect(), t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return r.height >= 44 && r.left >= 0 && r.bottom <= innerHeight && b.contains(t); }"):
+        raise AssertionError('village prank button is hidden or covered')
+    shot('prank-entry')
+    page.click('.vm-pk')
     page.wait_for_selector('.pk-list [data-t]', timeout=3000)
     page.wait_for_selector('.pk-mast', timeout=3000)
     st = page.evaluate("() => ({ who: [...document.querySelectorAll('.pk-who')].map(b => [b.querySelector('b').textContent, b.disabled]), paper: document.querySelector('.pk-paper').textContent })")

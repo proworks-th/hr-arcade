@@ -28,3 +28,7 @@
 html.touch .prank{padding:60px 8px 0}html.touch .prank .g2box canvas{width:max(100%,calc(var(--cols) * 32px))}
 @media (max-width:900px){.pk-desk{grid-template-columns:1fr}.pk-list{max-height:none}}
 @media (max-width:560px){.pk-sus{grid-template-columns:repeat(2,minmax(0,1fr))}.pk-sus.small{grid-template-columns:repeat(4,minmax(0,1fr));font-size:13px}.pk-title{font-size:21px}}
+/* the village HUD button, under the name card */
+.vm-pk{display:flex;align-items:center;gap:8px;min-height:44px;padding:4px 10px;font:inherit;text-align:left;color:#2e2a36;cursor:pointer;background:rgba(255,250,243,.93);border:2px solid #3a2a20;border-radius:12px;box-shadow:0 3px 0 #3a2a2066;flex:none;position:relative}
+.vm-pk>span:first-child{font-size:20px}.vm-pk>span:last-child{display:grid;min-width:0;line-height:1.25}.vm-pk b{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.vm-pk small{font-size:12px}
+.vm-pk.on{background:#ffe08a}.vm-pk.on::after{content:'';position:absolute;right:-4px;top:-4px;width:12px;height:12px;border-radius:50%;background:#ff5c5c;border:2px solid #fff}

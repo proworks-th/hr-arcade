@@ -459,7 +459,6 @@ const Village = (() => {
     const Sk = typeof Skills !== 'undefined' ? Skills : null, L = lock(), mL = myLot(), jd = jobsDone().length, B = Prog.bricks(), pt = myPet(), inf = W && W.info ? W.info() : null, rows = [];
     const r = (a, ic, t, done) => rows.push(`<button class="vm-gr${done ? ' ok' : ''}" type="button"${a ? ` data-a="${a}"` : ''}><span>${ic}</span><span>${t}</span>${done ? '<b>✓</b>' : ''}</button>`);
     if (loyOn()) r('loy', '🪷', 'ลอยกระทง · ไปที่บึง'); else if (loyPhase() === 'clean') r('loy', '🪷', 'เก็บกระทงหลังงาน');
-    if (typeof Prank !== 'undefined' && !Prank.isOff()) { const w = Prank.waiting(), h = Prank.human(), m = Prank.madeToday(); r('prank', '🕵️', h ? '<b>มีคนแอบเข้าห้องคุณ!</b>' : w ? 'มีคดีในห้องคุณ' : m ? 'คดีวันนี้ปิดแล้ว' : 'แอบเข้าห้องเพื่อน 0/1', !w && m); }
     r('board', '📦', `งานส่งของ <b class="${jd < JOB_N ? 'vil-n' : ''}">${jd}/${JOB_N}</b>`, jd >= JOB_N);
     if (Sk) { const f = Sk.todayLeft('farm'); r('skfarm', '🌱', f ? `การเกษตร ได้อีก ${f} XP` : 'การเกษตร ครบวันนี้', !f); }
     r('pet', pt ? catIcon(pt.coat, pt.type) : '🐾', pt ? (petFed(pt) ? `${escH(pt.n)} อิ่มอยู่${Sk && Sk.todayLeft('pet') ? ` · ได้อีก ${Sk.todayLeft('pet')} XP` : ''}` : `${escH(pt.n)} หิวแล้ว 💤`) : 'รับเลี้ยงสัตว์', !!pt && petFed(pt) && !(Sk && Sk.todayLeft('pet')));
@@ -473,13 +472,16 @@ const Village = (() => {
     if (!mmoEl || typeof Skills === 'undefined') return; const Sk = Skills, p = Prog.get(), id = Sk.last() || 'farm', d = Sk.DEF[id], x = Sk.next(id), pt = myPet(), g = Sk.unseen().length;
     const nm = (typeof myName === 'function' && myName()) || 'คุณ', tt = Sk.title() || Prog.title(p.lv || 1), need = typeof needXP === 'function' ? needXP(p.lv || 1) : 0, pf = need ? Math.min(1, (p.xp || 0) / need) : 0;
     const inf = W && W.info ? W.info() : {}, full = !!(document.fullscreenElement || document.webkitFullscreenElement), fsOK = !!(document.fullscreenEnabled || document.webkitFullscreenEnabled), mL = myLot(), open = goalsOpen(), gr = goalRows();
+    // 🕵️ ใครแอบเข้าห้องฉัน?: a labelled button of its own (the icon in the top menu was not found, 22 Dec 2026)
+    const pkW = typeof Prank !== 'undefined' && Prank.waiting(), pk = typeof Prank === 'undefined' ? '' : `<button class="vm-pk${pkW ? ' on' : ''}" type="button" data-a="prank"><span aria-hidden="true">🕵️</span><span><b>${Prank.dot() ? 'มีคนแอบเข้าห้องคุณ!' : 'ใครแอบเข้าห้อง?'}</b><small>${pkW ? 'แตะเพื่อไขคดี' : Prank.madeToday() ? 'อ่านหนังสือพิมพ์' : 'ไปแกล้งห้องเพื่อน'}</small></span></button>`;
     const left = gr.filter(h => !h.includes(' ok"')).length;
-    const sig = [pt && petFed(pt), nm, tt, p.lv, Math.round(pf * 1000), id, x.lv, Math.round(x.frac * 1000), g, p.coins | 0, inf.kind, inf.where, inf.tm, full, !!mL, open, pt && pt.coat, gr.join('')].join('|'); if (sig === mmoSig) return; mmoSig = sig;
+    const sig = [pt && petFed(pt), nm, tt, p.lv, Math.round(pf * 1000), id, x.lv, Math.round(x.frac * 1000), g, p.coins | 0, inf.kind, inf.where, inf.tm, full, !!mL, open, pt && pt.coat, gr.join(''), pk].join('|'); if (sig === mmoSig) return; mmoSig = sig;
     mmoEl.innerHTML = `<div class="vm-col"><button class="vm-card" type="button" data-mmo="sk" aria-label="เปิดโปรไฟล์ · ความชำนาญ"><span class="vm-n"><b>${escH(nm)}</b><i>${escH(tt)}</i></span>
       <span class="vm-l"><span class="vm-k">Lv ${p.lv || 1}</span><span class="vm-bar"><i style="width:${pf * 100}%"></i></span><small>${(pf * 100).toFixed(1)}%</small></span>
       <span class="vm-l"><span class="vm-k">${d[3]} Lv ${x.lv}</span><span class="vm-bar sk"><i style="width:${(x.hi ? x.frac : 1) * 100}%"></i></span><small>${x.hi ? (x.frac * 100).toFixed(1) + '%' : 'MAX'}</small></span>
       <span class="vm-r"><span>🪙 ${fmtN(p.coins | 0)}</span>${inf.kind != null ? `<span title="น้ำใจ">💗 ${fmtN(inf.kind)}</span>` : ''}<span title="อิฐ">🧱 ${fmtN(Prog.bricks().n)}</span></span>
       ${inf.where ? `<span class="vm-p">${escH(inf.where)}${inf.tm ? ` · ${escH(inf.tm)}` : ''}</span>` : ''}</button>
+      ${pk}
       <div class="vm-goals${open ? ' open' : ''}"><button class="vm-gh" type="button" data-a="goals" aria-expanded="${open}">🎯 เป้าวันนี้ <b>${left ? `เหลือ ${left}` : 'ครบ ✓'}</b><span>${open ? '▴' : '▾'}</span></button>${open ? gr.join('') : ''}</div></div>
       <div class="vm-btns"><button class="vm-star${g ? ' glow' : ''}" type="button" data-mmo="sk" aria-label="ความชำนาญ${g ? ' · มีของปลดล็อกใหม่' : ''}" title="ความชำนาญ (K)">⭐</button>
       <button class="vm-b" type="button" data-a="bag" title="กระเป๋า (B)" aria-label="กระเป๋า">🎒</button>
