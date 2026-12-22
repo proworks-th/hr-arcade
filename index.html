@@ -13,6 +13,7 @@ class D extends R{constructor(...a){a.length?super(...a):super(R.now()+F)}static
 <title>ห้องพักสมอง · HR Arcade</title>
 <link rel="icon" id="favicon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🕹️</text></svg>">
 <link rel="stylesheet" href="tokens.css?v=1">
+<link rel="stylesheet" href="prank.css?v=1">
 <link rel="preload" href="assets/fonts/plexthai-thai-400.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/fonts/plexthai-thai-600.woff2" as="font" type="font/woff2" crossorigin>
 <script>/* canvas text needs the faces loaded before it draws */if(document.fonts){for(const w of [400,600,700])document.fonts.load(w+" 16px 'IBM Plex Sans Thai'","กA1");document.fonts.load("500 16px 'Pixelify Sans'","1")}</script>
@@ -830,18 +831,19 @@ html.touch #hub .vil-bar{flex-wrap:wrap;white-space:normal;overflow:visible}html
 <script src="desk-core.js?v=9"></script>
 <script src="desk.js?v=14"></script>
 <script src="season-art.js?v=5"></script>
-<script src="office.js?v=38"></script>
+<script src="office.js?v=39"></script>
 <script src="skills.js?v=5"></script>
 <script src="profile.js?v=4"></script>
 <script src="wardrobe.js?v=11"></script>
 <script src="festival.js?v=3"></script>
+<script src="prank.js?v=1"></script>
 <script src="gacha.js?v=4"></script>
 <script src="hubroom.js?v=12"></script>
 <script src="tower.js?v=12"></script>
 <script src="village-world.js?v=47"></script>
 <script src="icons.js?v=2"></script>
 <script src="forest.js?v=11"></script>
-<script src="village.js?v=66"></script>
+<script src="village.js?v=67"></script>
 <script src="farm.js?v=15"></script>
 <script src="cloud.js?v=12"></script>
 <script src="news.js?v=30"></script>
@@ -891,7 +893,7 @@ $('#muteBtn').onclick=()=>{muted=!muted;store.set('muted',muted);renderMute()};
 
 /* ---------- online services (online.js, Firebase): ranking, presence, feed ---------- */
 let onlineMod=null;
-const loadRank=()=>onlineMod||(onlineMod=import('./online.js?v=44'));
+const loadRank=()=>onlineMod||(onlineMod=import('./online.js?v=45'));
 const loadOnline=loadRank;
 const PIX_AVAS=['p_office','p_woffice','p_whealth','p_tech','p_cat','p_dog'];
 const myAva=()=>{const a=store.get('partyAva','p_office');return PIX_AVAS.includes(a)?a:'p_office'};
@@ -1034,7 +1036,7 @@ function onboarding(){
     <button class="linkbtn" type="button" data-g>เคยเล่นแล้ว? เข้าด้วย Google</button></div>`;
   ov.querySelectorAll('[data-w]').forEach(b=>b.onclick=()=>{who=b.dataset.w;ov.querySelectorAll('[data-w]').forEach(x=>x.classList.toggle('on',x===b))});
   const inp=ov.querySelector('input'),go=()=>{const n=inp.value.trim();if(!n){inp.focus();inp.classList.add('err');return}
-    store.set('name',n);store.set('onboarded',true);const p=Prog.get();p.who=who;Prog.put(p);ov.remove();renderHub();presence();
+    store.set('name',n);store.set('onboarded',true);const p=Prog.get();p.who=who;Prog.put(p);ov.remove();renderHub();presence();Prank.boot();
     toast(`ยินดีต้อนรับ ${n}! ลองพิมพ์ทักเพื่อนในห้องดู 👋`)};
   ov.querySelector('[data-go]').onclick=go;ov.querySelector('[data-g]').onclick=()=>Cloud.google();inp.onkeydown=e=>{if(e.key==='Enter')go()};
   document.body.appendChild(ov);setTimeout(()=>inp.focus(),50);
@@ -1898,6 +1900,7 @@ const GAMES=[
   {id:'slack',title:'แอบเล่นมือถือ',emoji:'📱',img:'assets/mi/amelia_phone.png',color:'#ffe0f0',desc:'กดค้างแอบเล่นมือถือ ปล่อยให้ทันก่อนหัวหน้าหันมา',time:'1–3 นาที',mount:slackGame},
   {id:'conga',title:'ขบวนไปกินข้าว',emoji:'🍱',img:'assets/mi/adam_down.png',color:'#e0f4d6',desc:'เก็บเพื่อนต่อแถว พาออกประตูไปโรงอาหาร',time:'2–4 นาที',mount:congaGame},
   {id:'office',title:'ออฟฟิศของฉัน',emoji:'🏠',online:true,mount:officeMount},
+  {id:'prank',title:'นักสืบประจำห้อง',emoji:'🕵️',online:true,mount:prankMount},
   {id:'farm',title:'ฟาร์มดาดฟ้า',emoji:'🌱',online:true,mount:farmMount},
   {id:'prism',title:'โรงหลอมปริซึม',emoji:'💎',img:'assets/mi/globe_blue.png',color:'#e3dcff',noFeat:true,again:'▶ ด่านต่อไป',unit:'แต้ม',desc:'พัซเซิลช่องหกเหลี่ยม ย้ายพลังสีไปช่องข้างๆ รวมให้ครบ 4 ชั้นเพื่อชาร์จคริสตัล ไม่จับเวลา คิดได้เต็มที่',time:'1–5 นาที/ด่าน',mount:prismGame},
   {id:'dungeon',title:'ดันเจี้ยนใต้ตึก',emoji:'⚔️',img:'assets/dungeon-card.png',color:'#e8d9ff',noFeat:true,unit:'ชั้นลึกสุด',again:'⚔️ ลงอีกรอบ',desc:'ดันเจี้ยนประจำวัน แผนที่ใหม่ทุกวัน อาวุธโจมตีเอง คุณแค่เดินกับหลบ เก็บอัญมณีเลเวลอัป ปราบบอสทุก 5 ชั้น',time:'5–15 นาที',mount:(root,api)=>Dungeon.mount(root,api)},
@@ -1944,6 +1947,7 @@ function renderHub(){
       <nav class="me-nav" aria-label="ของฉัน">
         <button class="gacha-btn${Gacha.freeToday()?' free':''}" id="gachaBtn" type="button" aria-label="กาชา">🎰<span class="bl">กาชา</span></button>
         <button id="officeBtn" type="button" aria-label="ห้องฉัน">🏠<span class="bl">ห้องฉัน</span></button>
+        <button class="prank-btn${Prank.dot()?' dot':''}" id="prankBtn" type="button" aria-label="นักสืบ">🕵️<span class="bl">นักสืบ</span></button>
         <button class="farm-btn" id="farmBtn" type="button" aria-label="ฟาร์ม">🌱<span class="bl">ฟาร์ม</span><i class="farm-n" data-k="farmN" hidden></i></button>
         <button class="cloud-btn${Cloud.nudge()?' dot':''}" id="cloudBtn" type="button" aria-label="เซฟ" title="${Cloud.title()}">☁️<span class="bl">เซฟ</span></button>
       </nav>
@@ -1984,7 +1988,7 @@ function renderHub(){
   HubRoom.mount(hub.querySelector('[data-k=room]'));HubRoom.renderOffice();Village.mount(hub.querySelector('[data-k=village]'));Tower.mount(hub.querySelector('[data-k=tower]'));
   hub.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{Tower.setView(b.dataset.view);Stats.open(b.dataset.view);});
   if(typeof Profile!=='undefined')Profile.paintMe();
-  $('#officeBtn').onclick=()=>startGame('office');
+  $('#officeBtn').onclick=()=>startGame('office');$('#prankBtn').onclick=()=>Prank.go();
   $('#farmBtn').onclick=()=>startGame('farm');farmBadge();
   $('#gachaBtn').onclick=()=>Gacha.open();
   $('#cloudBtn').onclick=()=>Cloud.open();
@@ -1999,7 +2003,7 @@ function renderHub(){
 }
 renderHub();
 onboarding();
-Cloud.boot();Stats.boot();$('#newsBtn').onclick=News.open;News.boot();setTimeout(roomNews,2500);setTimeout(claimCups,3500);
+Cloud.boot();Stats.boot();setTimeout(()=>Prank.boot(),2000);$('#newsBtn').onclick=News.open;News.boot();setTimeout(roomNews,2500);setTimeout(claimCups,3500);
 // a run cut off by a closed or killed tab: settle the banked checkpoint once the save has synced
 setTimeout(()=>{if(Cloud.reloading||inGame())return;const p=store.get('pend',null);if(p)settleRun(p)},3000);
 // one-off payback (owner, 16 Nov 2026): มิ้นเองจร้า's จับผิดภาพ daily run on Sun 15 Nov (600 stages, 6,000,000 pts, featured ×2)

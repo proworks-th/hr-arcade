@@ -897,7 +897,152 @@ def forest(page, base, shot):
         raise AssertionError('forest wrong: ' + json.dumps(bad, ensure_ascii=False))
 
 
-SCREENS = {'office': office, 'farm': farm, 'hub': hub, 'news': news, 'tower': tower, 'village': village, 'forest': forest, 'spot': solo('spot'), 'run': solo('run'), 'whack': solo('whack'), 'stack': solo('stack', 600),
+PRANK_SEED = """async () => {
+  localStorage.setItem('hra_name', JSON.stringify('ทดสอบ'));
+  const M = await import('/verify/mocks/firebase-database.js'), now = Date.now(), d = Prank.day(), y = new Date(now + 7 * 3600e3 - 864e5).toISOString().slice(0, 10).replace(/-/g, '');
+  const items = [['window_big',5,0,0],['pc_desk',2,4,0],['chair_red',3,5,0],['plant_pot',10,3,0],['sofa_grey',6,6,0],['table_wood',12,5,0],['jar',12,5,0],['bookshelf',16,3,0],['rug_blue',8,7,0],['pic_cat',2,0,0],['tree',19,4,0]];
+  const P = (n, who, lv, h, w, wall) => ({ n, who, lv, h, f: '', ti: 'พนักงาน', t: now - lv * 36e5, room: { wall, floor: 'floor_wood', w, items: items.filter(i => i[1] < w - 2) } });
+  M.set(M.ref(null, 'rooms/_prof'), { 'พี่ฝน': P('พี่ฝน','amelia',30,'cap',22,'wall_pink'), 'จ๋า': P('จ๋า','alex',12,'',15,'wall_mint'), 'เอ': P('เอ','bob',58,'',22,'wall_grey'), 'noknoi': P('Noknoi','amelia',71,'cap',18,'wall_yellow'), 'บอย': P('บอย','adam',4,'',12,'wall_mint') });
+  M.set(M.ref(null, 'rooms/_prank/r/เอ'), { id: 'z', d, t: now, st: 'new' }); M.set(M.ref(null, 'rooms/_prank/off/บอย'), 1);
+  M.set(M.ref(null, 'rooms/_prank/log/' + y), { a: { o: 'พี่ฝน', b: 'เอ', c: 0, g: 2, p: 'จ๋า' }, b: { o: 'จ๋า', b: 'ลุงยาม', c: 1, g: 3, p: 'ลุงยาม' } });
+  M.set(M.ref(null, 'rooms/_prank/log/' + d), { s: { o: 'เอ', b: 'ความลับวันนี้', c: 0, g: 1, p: 'จ๋า' } });
+  M.push(M.ref(null, 'rooms/_hub/feed'), { m: '🎉 พี่ฝน เลื่อนขั้นเป็น Lv 30', t: now - 864e5 });
+  const p = Prog.get(); p.room.w = 22; p.room.items = items; p.coins = 1000; Prog.put(p);
+}"""
+
+
+def prank(page, base, shot):
+    """ใครแอบเข้าห้องฉัน?: fair villager pranks, solve one (spot + guess), prank a coworker, get pranked, the paper, privacy of results."""
+    page.goto(base + '/index.html?test=1')
+    page.wait_for_function("window.__app && typeof Prank !== 'undefined'", timeout=5000)
+    page.evaluate(PRANK_SEED)
+    # rules: every generated prank has 3 allowed, visible changes on 3 different things, each can be tapped inside the room
+    bad = page.evaluate("""async () => { const C = PrankCore, bad = [], full = C.cleanRoom(Prog.get().room), small = C.cleanRoom(STARTER); await C.ready(full); await C.ready(small);
+      for (const [nm, room] of [['full', full], ['starter', small]]) for (let s = 0; s < 12; s++) { const ch = C.auto(room, C.rng(nm + s)), had = JSON.stringify(room.items);
+        if (ch.length !== 3) bad.push([nm, s, 'changes', ch.length]); if (!C.allShow(room, ch)) bad.push([nm, s, 'hidden']); if (ch.filter(c => c.k === 'rm').length > 1) bad.push([nm, s, 'too many gone']);
+        ch.forEach((c, k) => { if (C.why(room, ch.slice(0, k), c)) bad.push([nm, s, C.why(room, ch.slice(0, k), c)]); const sp = C.spots(room, ch, k); if (!sp.length) bad.push([nm, s, 'no spot']);
+          for (const b of sp) { const x = b.x + b.w / 2, y = b.y + b.h / 2; if (x < 0 || y < 0 || x > room.w * RC || y > RROWS * RC) bad.push([nm, s, 'spot outside', b]); if (C.hit(room, ch, x, y, 12) < 0) bad.push([nm, s, 'spot not tappable']); } });
+        if (JSON.stringify(room.items) !== had) bad.push([nm, s, 'room itself changed']); }
+      const evil = C.cleanRoom({ w: 9999, wall: 'x" onerror="1', items: [['../../x', 1, 2, 0], ['jar', 3, 4, 0], null] }); if (evil.w !== 22 || evil.wall !== 'wall_mint' || evil.items.length !== 1) bad.push(['unclean room', evil]);
+      if (C.show(C.hide('น้อง A')) !== 'น้อง A') bad.push('name code'); return bad; }""")
+    if bad:
+        raise AssertionError('prank rules: ' + json.dumps(bad[:6], ensure_ascii=False))
+    page.evaluate("Prank.boot()")
+    page.wait_for_timeout(300)
+
+    def tap(x, y):   # room pixels -> a real click, scrolling the room sideways first like a player would
+        p = page.evaluate("""([x, y]) => { const cv = document.querySelector('.prank canvas'), b = cv.parentNode, k = cv.getBoundingClientRect().width / (RC * +cv.style.getPropertyValue('--cols')); b.scrollLeft = x * k - b.clientWidth / 2; cv.scrollIntoView({ block: 'center' });
+          const r = cv.getBoundingClientRect(); return [r.left + x * k, r.top + y * k]; }""", [x, y])
+        page.mouse.click(*p)
+
+    def solve(cid_js, pick_js, wrong=False, label=''):
+        page.click('.prank [data-open]')
+        page.wait_for_selector('.prank canvas', timeout=8000)
+        page.wait_for_timeout(500)
+        cs = page.evaluate("async () => { const c = await Prank.open(await loadOnline()); window.__cs = c; return c.ch.map((_, k) => { const b = PrankCore.spots(c.room, c.ch, k).pop(); return [b.x + b.w / 2, b.y + b.h / 2]; }); }")
+        if label:
+            shot(label + '-spot')
+            page.click('.prank [data-photo]')
+            page.wait_for_timeout(400)
+            shot(label + '-photo')
+            page.wait_for_function("!document.querySelector('.pk-say').textContent.includes('📸')", timeout=8000)
+        if wrong:   # three taps on empty wall/floor: the hearts run out, the answers show, the guess still opens
+            miss = page.evaluate("() => { const c = __cs, o = []; for (let y = 90; y < 280 && o.length < 3; y += 24) for (let x = 30; x < c.room.w * RC - 30 && o.length < 3; x += 48) if (PrankCore.hit(c.room, c.ch, x, y, 60) < 0) o.push([x, y]); return o; }")
+            for m in miss:
+                tap(*m)
+                page.wait_for_timeout(120)
+        else:
+            for c in cs:
+                tap(*c)
+                page.wait_for_timeout(150)
+        page.wait_for_selector('.prank [data-next]', timeout=3000)
+        if label:
+            page.wait_for_timeout(900)
+            shot(label + '-found')
+        page.click('.prank [data-next]')
+        page.wait_for_selector('.pk-sus [data-p]')
+        i = page.evaluate(pick_js)
+        page.click(f'.pk-sus [data-p="{i}"]')
+        if label:
+            page.locator('.pk-s summary').first.click()
+            shot(label + '-guess')
+        page.click('.prank [data-go]')
+        page.wait_for_selector('.pk-end', timeout=3000)
+
+    before = page.evaluate("() => [Prog.get().coins, JSON.stringify(Prog.get().room)]")
+    page.evaluate("Prank.go()")
+    page.wait_for_selector('.pk-list [data-t]', timeout=3000)
+    page.wait_for_selector('.pk-mast', timeout=3000)
+    st = page.evaluate("() => ({ who: [...document.querySelectorAll('.pk-who')].map(b => [b.querySelector('b').textContent, b.disabled]), paper: document.querySelector('.pk-paper').textContent })")
+    if ['เอ', True] not in st['who'] or any(w[0] in ('บอย', 'ทดสอบ') for w in st['who']):
+        raise AssertionError('prank targets wrong: ' + json.dumps(st['who'], ensure_ascii=False))
+    if 'ความลับวันนี้' in st['paper'] or 'ลอยนวล' not in st['paper'] or 'เลื่อนขั้น' not in st['paper']:
+        raise AssertionError('paper wrong: ' + st['paper'])
+    shot('prank')
+    # phones: the fixed exit button must not sit on the page (it hid the hearts once, and no layout check saw it)
+    hid = page.evaluate("() => { const e = document.querySelector('#gmExit'), r = e && e.getBoundingClientRect(); return !!(r && r.width && document.querySelector('.prank > *').getBoundingClientRect().top + scrollY < r.bottom); }")
+    if hid:
+        raise AssertionError('exit button covers the top of the prank screen')
+    # 1) today's villager prank: find all three, name the right one
+    solve('', "() => __cs.sus.findIndex(s => s.n === __cs.by)", label='prank')
+    shot('prank-end')
+    r = page.evaluate("() => [Prog.get().coins, JSON.stringify(Prog.get().room), Prank.last(), Prank.waiting()]")
+    if r[0] - before[0] < 300 or r[1] != before[1] or not r[2]['ok'] or r[2]['g'] != 3 or r[3]:
+        raise AssertionError('villager case: ' + json.dumps([before[0], r[0], r[1] == before[1], r[2], r[3]], ensure_ascii=False))
+    # 2) prank พี่ฝน through the screen: hide one thing, slip one in, move one; then a clue
+    page.click('.prank [data-home]')
+    page.locator('.pk-who', has_text='พี่ฝน').click()
+    page.wait_for_selector('.pk-tray', timeout=5000)
+    page.wait_for_timeout(300)
+    mid = lambda n: page.evaluate("n => { const r = PrankCore.cleanRoom({ w: 22, items: [['window_big',5,0,0],['pc_desk',2,4,0],['chair_red',3,5,0],['plant_pot',10,3,0],['sofa_grey',6,6,0],['table_wood',12,5,0],['jar',12,5,0],['bookshelf',16,3,0],['rug_blue',8,7,0],['pic_cat',2,0,0],['tree',19,4,0]] }), it = r.items.find(i => i[0] === n), b = PrankCore.box(r, r.items, it); return [b.x + b.w / 2, b.y + b.h / 2]; }", n)
+    tap(*mid('bookshelf'))
+    page.wait_for_selector('.prank [data-m=rm]', timeout=2000)
+    shot('prank-make')
+    page.click('.prank [data-m=rm]')
+    page.click('.prank [data-ad=pizza]')
+    page.wait_for_selector('.prank [data-x]')
+    shot('prank-place')
+    tap(15.5 * 32, 8.5 * 32)
+    tap(*mid('tree'))
+    page.click('.prank [data-m=mv]')
+    tap(20.5 * 32, 7.5 * 32)
+    page.wait_for_selector('.prank [data-next]', timeout=2000)
+    page.click('.prank [data-next]')
+    page.wait_for_selector('.pk-clues [data-c]')
+    shot('prank-clue')
+    page.locator('.pk-clues [data-c]').last.click()
+    page.wait_for_selector('.pk-end', timeout=3000)
+    rec = page.evaluate("""async () => { const M = await import('/verify/mocks/firebase-database.js'), v = (await M.get(M.ref(null, 'rooms/_prank/r/พี่ฝน'))).val(), O = await loadOnline();
+      return { ch: v.ch.map(c => c.k), sus: v.sus.length, me: v.sus.some(s => s.n === 'ทดสอบ'), open: JSON.stringify([v.by, v.clue]).includes('ทดสอบ'), by: PrankCore.show(v.by), true_clue: PrankCore.matches(v.clue, v.sus.filter(s => s.n === 'ทดสอบ')) === 1, again: await O.prankPut('พี่ฝน', { id: 'q', d: Prank.day() }), made: Prank.madeToday() }; }""")
+    if rec != {'ch': ['rm', 'ad', 'mv'], 'sus': 4, 'me': True, 'open': False, 'by': 'ทดสอบ', 'true_clue': True, 'again': False, 'made': True}:
+        raise AssertionError('prank record: ' + json.dumps(rec, ensure_ascii=False))
+    # 3) a coworker pranks me: it arrives live, a wrong guess lets them off, they are told, nobody is paid twice
+    page.evaluate("""async () => { const M = await import('/verify/mocks/firebase-database.js'), C = PrankCore, r = C.rng('x'), room = C.cleanRoom(Prog.get().room), ps = await (await loadOnline()).listProfiles(20), by = ps.find(p => p.n === 'พี่ฝน');
+      M.set(M.ref(null, 'rooms/_prank/r/ทดสอบ'), { id: 'real1', d: Prank.day(), t: Date.now(), st: 'new', by: C.hide('พี่ฝน'), room, ch: C.auto(room, r), clue: ['wall', 'wall_pink'], sus: C.suspects(by, ps.filter(p => p.n !== 'พี่ฝน'), r) }); }""")
+    page.wait_for_function("!!Prank.human()", timeout=2000)
+    page.click('.prank [data-home]')
+    solve('', "() => __cs.sus.findIndex(s => s.n !== __cs.by)", wrong=True)
+    shot('prank-lost')
+    e = page.evaluate("""async () => { const O = await loadOnline(), t = await O.prankResults('พี่ฝน'), txt = document.querySelector('.pk-end').textContent; return { told: t.map(x => [x.o, x.c]), twice: (await O.prankResults('พี่ฝน')).length, close: await O.prankClose('ทดสอบ', 'real1'), leak: txt.includes('พี่ฝน') && !txt.includes('ไม่ใช่ พี่ฝน'), human: !!Prank.human(), room: JSON.stringify(Prog.get().room) }; }""")
+    if e['told'] != [['ทดสอบ', 0]] or e['twice'] or e['close'] or e['leak'] or e['human'] or e['room'] != before[1]:
+        raise AssertionError('pranked by a coworker: ' + json.dumps({k: v for k, v in e.items() if k != 'room'}, ensure_ascii=False))
+    # 4) a damaged record is cleared instead of blocking the room, and the once-only popup leads to the desk
+    page.evaluate("async () => { const M = await import('/verify/mocks/firebase-database.js'); M.set(M.ref(null, 'rooms/_prank/r/ทดสอบ'), { id: 'bad1', d: Prank.day(), t: Date.now(), st: 'new', by: '', ch: [{ k: 'zz' }] }); }")
+    page.wait_for_function("!!Prank.human()", timeout=2000)
+    if page.evaluate("async () => { const c = await Prank.open(await loadOnline()); return c || Prank.human(); }"):
+        raise AssertionError('a damaged prank record was not cleared')
+    page.evaluate("goHome()")
+    page.evaluate("async () => { const M = await import('/verify/mocks/firebase-database.js'); M.set(M.ref(null, 'rooms/_prank/r/ทดสอบ'), { id: 'real2', d: Prank.day(), t: Date.now(), st: 'new' }); }")
+    page.wait_for_function("!!Prank.human() && document.querySelector('.vil-nav [data-px=prankBtn]').classList.contains('vn-dot')", timeout=2000)
+    page.evaluate("() => { document.querySelectorAll('.overlay').forEach(o => o.remove()); Prank.popup(); Prank.popup(); }")
+    if page.locator('.pk-pop').count() != 1:
+        raise AssertionError('prank popup must show exactly once')
+    shot('prank-popup')
+    page.click('.pk-pop [data-go]')
+    page.wait_for_selector('.pk-case.hot', timeout=3000)
+
+
+SCREENS = {'office': office, 'prank': prank, 'farm': farm, 'hub': hub, 'news': news, 'tower': tower, 'village': village, 'forest': forest, 'spot': solo('spot'), 'run': solo('run'), 'whack': solo('whack'), 'stack': solo('stack', 600),
            'tetris': solo('tetris'), 'stamp': solo('stamp'), 'barista': solo('barista', 2500), 'toss': solo('toss'), 'slack': solo('slack', 2000), 'conga': solo('conga', 2000), 'prism': solo('prism'), 'desk': solo('desk'), 'dungeon': dungeon, 'dungeon-leave': dungeon_leave,
            'party': party2d}
 

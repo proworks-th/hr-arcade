@@ -552,7 +552,8 @@ function officeMount(root, api) {
   function tools() {
     social();
     const el = q('tools');
-    if (visit) { el.innerHTML = `<button class="btn primary" data-a="like">👍 ถูกใจห้องนี้ <span data-k="likes"></span></button><button class="btn" data-a="back">🏠 กลับห้องฉัน</button>`;
+    if (visit) { el.innerHTML = `<button class="btn primary" data-a="like">👍 ถูกใจห้องนี้ <span data-k="likes"></span></button><button class="btn" data-a="prank">😈 แกล้งห้องนี้</button><button class="btn" data-a="back">🏠 กลับห้องฉัน</button>`;
+      const pb = el.querySelector('[data-a=prank]'), own = visit.n.trim().toLowerCase() === myName().trim().toLowerCase(); pb.hidden = own || !myName() || Prank.madeToday(); pb.onclick = () => Prank.go(visit);
       el.querySelector('[data-a=back]').onclick = () => { visit = null; tab = 'friends'; hud(); tools(); list(); };
       el.querySelector('[data-a=like]').onclick = like; loadOnline().then(O => O.likeCount(visit.k)).then(n => { const s = q('likes'); if (s) s.textContent = `(${n})`; }).catch(() => {}); return; }
     if (placing) { el.innerHTML = `<span class="muted">${placingTrial && movingT < 0 ? `แตะช่องในห้องเพื่อ<b>ลองวาง</b> ${icon(placing, 22)} — ยังไม่เสียเงิน` : `แตะช่องในห้องเพื่อวาง ${icon(placing, 22)}`}</span><button class="btn sm" data-a="cancel">ยกเลิก</button>`;

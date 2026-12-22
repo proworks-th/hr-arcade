@@ -459,6 +459,7 @@ const Village = (() => {
     const Sk = typeof Skills !== 'undefined' ? Skills : null, L = lock(), mL = myLot(), jd = jobsDone().length, B = Prog.bricks(), pt = myPet(), inf = W && W.info ? W.info() : null, rows = [];
     const r = (a, ic, t, done) => rows.push(`<button class="vm-gr${done ? ' ok' : ''}" type="button"${a ? ` data-a="${a}"` : ''}><span>${ic}</span><span>${t}</span>${done ? '<b>✓</b>' : ''}</button>`);
     if (loyOn()) r('loy', '🪷', 'ลอยกระทง · ไปที่บึง'); else if (loyPhase() === 'clean') r('loy', '🪷', 'เก็บกระทงหลังงาน');
+    if (typeof Prank !== 'undefined' && !Prank.isOff()) { const w = Prank.waiting(), h = Prank.human(), m = Prank.madeToday(); r('prank', '🕵️', h ? '<b>มีคนแอบเข้าห้องคุณ!</b>' : w ? 'มีคดีในห้องคุณ' : m ? 'คดีวันนี้ปิดแล้ว' : 'แอบเข้าห้องเพื่อน 0/1', !w && m); }
     r('board', '📦', `งานส่งของ <b class="${jd < JOB_N ? 'vil-n' : ''}">${jd}/${JOB_N}</b>`, jd >= JOB_N);
     if (Sk) { const f = Sk.todayLeft('farm'); r('skfarm', '🌱', f ? `การเกษตร ได้อีก ${f} XP` : 'การเกษตร ครบวันนี้', !f); }
     r('pet', pt ? catIcon(pt.coat, pt.type) : '🐾', pt ? (petFed(pt) ? `${escH(pt.n)} อิ่มอยู่${Sk && Sk.todayLeft('pet') ? ` · ได้อีก ${Sk.todayLeft('pet')} XP` : ''}` : `${escH(pt.n)} หิวแล้ว 💤`) : 'รับเลี้ยงสัตว์', !!pt && petFed(pt) && !(Sk && Sk.todayLeft('pet')));
@@ -511,7 +512,7 @@ const Village = (() => {
   function hudAct(e) {
     const a = e.target.closest('[data-a]'); if (!a) return false; const k = a.dataset.a;
     if (k === 'loy') act(loyOn() ? LOYC : CLEANC); else if (k === 'play') act({ alist: 1 }); else if (k === 'home') { const L = myLot(); if (L) act(L); }
-    else if (k === 'pet') act('pet'); else if (k === 'bag') { if (W && W.bag) W.bag(); } else if (k === 'board') act('board'); else if (k === 'full') setFull(); else if (k === 'skfarm') goSkill('farm');
+    else if (k === 'pet') act('pet'); else if (k === 'bag') { if (W && W.bag) W.bag(); } else if (k === 'board') act('board'); else if (k === 'full') setFull(); else if (k === 'skfarm') goSkill('farm'); else if (k === 'prank') Prank.go();
     else if (k === 'goals') { goalOpen = !goalsOpen(); try { localStorage.setItem('hra_vgoal', goalOpen ? '1' : '0'); } catch (_) {} mmoSig = ''; renderMMO(); }
     else return false; return true;
   }
@@ -1804,7 +1805,7 @@ const Village = (() => {
     mount(slot) { if (!slot) return; if (!on()) { slot.remove(); return; } if (!el) build(); slot.replaceWith(el); renderBar(); },
     show() { if (!el) return; start(); renderBar(); requestAnimationFrame(() => { resize(); if (world) cam = camTarget(); send(true); }); },
     setGarden, needs,
-    hud: () => renderMMO(), meAt() { if (!meAt || !wrapEl || !visible()) return null; const r = wrapEl.getBoundingClientRect(); return r.width ? [r.left + meAt[0], r.top + meAt[1]] : null; }, go: id => goSkill(id), presence: () => send(true),
+    nav: () => renderNav(), hud: () => renderMMO(), meAt() { if (!meAt || !wrapEl || !visible()) return null; const r = wrapEl.getBoundingClientRect(); return r.width ? [r.left + meAt[0], r.top + meAt[1]] : null; }, go: id => goSkill(id), presence: () => send(true),
     // walk into 🕹️ ตึกเกม (to a machine when id is given); waits for the engine to load the first time
     party(n = 0) { if (W && W.arcade) return void W.arcade.to('party', partyIn); if (n < 60) setTimeout(() => Village.party(n + 1), 150); },
     arcade(id, n = 0) { if (W && W.arcade) return void W.arcade.walk(id || ''); if (n < 60) setTimeout(() => Village.arcade(id, n + 1), 150); },
