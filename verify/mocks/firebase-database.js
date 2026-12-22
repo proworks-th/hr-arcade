@@ -25,7 +25,9 @@ export const serverTimestamp=()=>({'.sv':'timestamp'});
 export function set(r,v){apply(r.path,v);bc.postMessage({path:r.path,val:stamp(v)});return Promise.resolve()}
 export const remove=r=>set(r,null);
 export const update=(r,v)=>Promise.all(Object.entries(v).map(([k,x])=>set(ref(null,r.path+'/'+k),x)));
-export async function get(r){return snap(r.path,r.q)}
+// stats.html reads once at start: give the tab that holds the data a moment to send it over
+const synced=/stats\.html$/.test(location.pathname)?new Promise(r=>setTimeout(r,400)):null;
+export async function get(r){if(synced)await synced;return snap(r.path,r.q)}
 export const query=(r,...cs)=>({path:r.path,key:r.key,q:Object.assign({},...cs)});
 export const limitToLast=n=>({last:n});
 export const orderByChild=()=>({});

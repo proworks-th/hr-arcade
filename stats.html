@@ -18,6 +18,7 @@ th{color:var(--muted);font-weight:600;border-bottom:2px solid #eee2cf}tr+tr td{b
 .bar{display:grid;grid-template-columns:150px 1fr 48px;gap:8px;align-items:center;font-size:14px;padding:4px 0}
 .bar i{display:block;height:12px;border-radius:6px;background:var(--pri)}.bar b{text-align:right}
 td.w{width:40%}td.w i{display:block;height:10px;border-radius:5px;background:var(--pri);min-width:2px}
+td.err{white-space:normal;overflow-wrap:anywhere;min-width:200px}td.err small{display:block;color:var(--muted)}
 .low{color:#c2410c;font-weight:600}
 .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px}.cols h3{font-size:14px;margin:8px 0 4px;color:var(--muted)}
 td.w.in i{background:var(--ok)}td.w.out i{background:var(--blue)}
@@ -30,7 +31,7 @@ td.w.in i{background:var(--ok)}td.w.out i{background:var(--blue)}
 <div id="out"><p class="muted">กำลังโหลด…</p></div>
 </main>
 <script type="module">
-import {stats} from './online.js?v=22';
+import {stats} from './online.js?v=46';
 const NAMES={spot:'จับผิดภาพ',run:'วิ่งไปตอกบัตร',whack:'สายด่วนถล่มโต๊ะ',stack:'ซ้อนแฟ้มเสียดฟ้า',tetris:'Printer Tetris',stamp:'ปั๊มตรารัวๆ',
   barista:'บาริสต้าพักเที่ยง',toss:'ปากระดาษลงถัง',slack:'แอบเล่นมือถือ',conga:'ขบวนไปกินข้าว',dance:'Office Audition',
   party:'ปาร์ตี้ออนไลน์',party3d:'ห้องรวม 3D',office:'ออฟฟิศของฉัน',farm:'ฟาร์มดาดฟ้า'};
@@ -86,8 +87,13 @@ stats().then(all=>{
     <h2>⭐ อื่น ๆ</h2>
     <div class="cols"><div><h3>เหตุการณ์</h3><div class="box"><table>${kv(ev)}</table></div></div>
       <div><h3>เลเวลของผู้เล่น (ล่าสุดของแต่ละเบราว์เซอร์)</h3><div class="box"><table>${rows(lvB.filter(x=>x[1]),'out')}</table></div></div></div>`;
+  // error reports (errlog.js): one row per problem over the 14 days, most people first
+  const bug={};days.forEach(d=>Object.entries(all[d].x||{}).forEach(([k,r])=>{if(!r)return;const b=bug[k]=bug[k]||{...r,n:0,p:new Set(),b:new Set()};b.n+=+r.n||0;Object.keys(r.p||{}).forEach(a=>b.p.add(a));b.b.add(r.b);b.t=Math.max(b.t||0,+r.t||0)}));
+  const bl=Object.values(bug).sort((a,b)=>b.p.size-a.p.size||b.t-a.t).slice(0,20);
+  const errs=`<h2>🐞 ข้อผิดพลาดในเครื่องผู้เล่น</h2><div class="box">${bl.length?`<table><tr><th>เกิดอะไรขึ้น</th><th>คน</th><th>ครั้ง</th><th>ล่าสุด</th></tr>${bl.map(b=>`<tr><td class="err"><b>${esc(b.m)}</b><small>${esc(b.f)} · หน้า ${esc(NAMES[b.s]||b.s)} · ${esc([...b.b].join(', '))} · ข่าว #${esc(b.v)}</small></td><td>${b.p.size}</td><td>${fmt(b.n)}</td><td>${new Date(b.t).toLocaleString('th-TH',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}</td></tr>`).join('')}</table>`:'<p class="muted">ยังไม่มีรายงาน</p>'}</div>`;
   out.innerHTML=`<div class="kpi"><div><b>${users.size}</b><span>คนที่เข้ามา (14 วัน)</span></div><div><b>${Object.keys(all[days[0]].u||{}).length}</b><span>คนเข้ามา${day(days[0])}</span></div>
       <div><b>${plays}</b><span>รอบที่เล่นเกมจบ</span></div><div><b>${farm}</b><span>ครั้งที่เปิดฟาร์ม</span></div>${Object.keys(dev).length?`<div><b>📱 ${Object.values(dev).filter(x=>x.v==='m').length} · 💻 ${Object.values(dev).filter(x=>x.v==='c').length}</b><span>มือถือ · คอม (เริ่มนับ 12 พ.ย.)</span></div>`:''}</div>
+    ${errs}
     <h2>แต่ละเกม</h2>
     <p class="muted">คน = จำนวนเบราว์เซอร์ที่เปิดเกมนั้น · จบ % ต่ำ = เปิดแล้วเลิกกลางทาง${since?` · นับคนกับการเปิดตั้งแต่${day(since)}`:' · ยังไม่มีข้อมูลการเปิด (เพิ่งเริ่มนับ)'}</p>
     <div class="box"><table><tr><th>เกม</th><th></th><th>คน</th><th>เปิด</th><th>เล่นจบ</th><th>จบ %</th></tr>${gRows||'<tr><td colspan="6" class="muted">ยังไม่มีใครเล่น</td></tr>'}</table></div>
