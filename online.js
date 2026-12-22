@@ -427,3 +427,50 @@ export async function renameRecords(oldName,newName){
   for(const p of [`rooms/_like/${ok}`,`rooms/_office/by/${ok}`,`rooms/_prof/${ok}`,`rooms/_farm/${ok}`])await remove(ref(D,p));
   return{ok:true};
 }
+
+/* ---------- ใครแอบเข้าห้องฉัน? (prank.js): one waiting prank per room, results for the prankster, the morning paper ----------
+   rooms/_prank/r/{ownerKey}  = {id,d,t,st:'new'|'done',by,room,ch,clue,sus}   by = scrambled name of the prankster
+   rooms/_prank/res/{pranksterKey}/{id} = {o,c,g}    collected (and removed) by the prankster
+   rooms/_prank/log/{day}/{id} = {o,b,c,g,p}         read by the paper from the next day on · rooms/_prank/off/{key} = 1 */
+const PK='rooms/_prank',PK_LIFE=3*864e5;
+const pkBusy=(c,day)=>!!c&&(c.d===day||(c.st!=='done'&&Date.now()-(c.t||0)<PK_LIFE));
+export function watchPrank(k,cb){return FIREBASE_CONFIG&&k?onValue(ref(db(),`${PK}/r/${k}`),s=>{const c=s.val();cb(c&&c.st!=='done'&&Date.now()-(c.t||0)<PK_LIFE?c:null)}):()=>{}}
+// → {busy:Set of owner keys who can't be pranked now, off:Set}
+export async function prankTargets(day){
+  if(!FIREBASE_CONFIG)return{busy:new Set(),off:new Set()};
+  const[r,o]=await Promise.all([get(ref(db(),PK+'/r')),get(ref(db(),PK+'/off'))]);
+  return{busy:new Set(Object.entries(r.val()||{}).filter(([,c])=>pkBusy(c,day)).map(([k])=>k)),off:new Set(Object.keys(o.val()||{}))};
+}
+// resolves true when this prank took the room's slot (someone else may have been faster)
+export async function prankPut(k,rec){
+  if(!FIREBASE_CONFIG||!k)return false;rec=JSON.parse(JSON.stringify(rec));   // the real database refuses undefined values
+  const r=await runTransaction(ref(db(),`${PK}/r/${k}`),c=>pkBusy(c,rec.d)?undefined:{...rec,st:'new',t:Date.now()});return r.committed;
+}
+// closes a case once; true only for the call that closed it (a second device gets false, so nothing is paid twice).
+// The first run may see an empty local copy: returning null makes the server send the real one and run again.
+export async function prankClose(k,id){
+  if(!FIREBASE_CONFIG||!k)return false;let ok=false;
+  const r=await runTransaction(ref(db(),`${PK}/r/${k}`),c=>{ok=false;if(!c)return null;if(c.id!==id||c.st==='done')return;ok=true;return{id:c.id,d:c.d,t:c.t,st:'done'}});return r.committed&&ok;
+}
+export const prankLog=(day,id,x)=>FIREBASE_CONFIG?set(ref(db(),`${PK}/log/${day}/${id}`),x):Promise.resolve();
+export const prankTell=(k,id,x)=>FIREBASE_CONFIG&&k?set(ref(db(),`${PK}/res/${k}/${id}`),x):Promise.resolve();
+// results waiting for me; each is removed as it is read
+export async function prankResults(k){
+  if(!FIREBASE_CONFIG||!k)return[];
+  const v=(await get(ref(db(),`${PK}/res/${k}`))).val()||{},out=Object.entries(v).map(([id,x])=>({id,...x}));
+  await Promise.all(out.map(x=>remove(ref(db(),`${PK}/res/${k}/${x.id}`))));return out;
+}
+// the newest finished day before today (weekends and holidays leave gaps); days older than a week are dropped
+export async function prankPaper(day){
+  if(!FIREBASE_CONFIG)return null;
+  const v=(await get(ref(db(),PK+'/log'))).val()||{},cut=buckets(Date.now()-7*864e5).d,old=Object.keys(v).filter(d=>d<cut);
+  old.forEach(d=>remove(ref(db(),`${PK}/log/${d}`)));
+  const d=Object.keys(v).filter(x=>x<day&&x>=cut).sort().pop();return d?{d,rows:Object.values(v[d]||{})}:null;
+}
+export const prankOff=(k,off)=>FIREBASE_CONFIG&&k?(off?set(ref(db(),`${PK}/off/${k}`),1):remove(ref(db(),`${PK}/off/${k}`))):Promise.resolve();
+// feed lines of one day (newest first), for the paper's other news
+export async function feedDay(d,n=200){
+  if(!FIREBASE_CONFIG)return[];
+  const v=(await get(query(ref(db(),'rooms/_hub/feed'),limitToLast(n)))).val()||{};
+  return Object.values(v).filter(x=>x&&x.t&&buckets(x.t).d===d).sort((a,b)=>b.t-a.t).map(x=>String(x.m||''));
+}

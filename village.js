@@ -472,13 +472,16 @@ const Village = (() => {
     if (!mmoEl || typeof Skills === 'undefined') return; const Sk = Skills, p = Prog.get(), id = Sk.last() || 'farm', d = Sk.DEF[id], x = Sk.next(id), pt = myPet(), g = Sk.unseen().length;
     const nm = (typeof myName === 'function' && myName()) || 'คุณ', tt = Sk.title() || Prog.title(p.lv || 1), need = typeof needXP === 'function' ? needXP(p.lv || 1) : 0, pf = need ? Math.min(1, (p.xp || 0) / need) : 0;
     const inf = W && W.info ? W.info() : {}, full = !!(document.fullscreenElement || document.webkitFullscreenElement), fsOK = !!(document.fullscreenEnabled || document.webkitFullscreenEnabled), mL = myLot(), open = goalsOpen(), gr = goalRows();
+    // 🕵️ ใครแอบเข้าห้องฉัน?: a labelled button of its own (the icon in the top menu was not found, 22 Dec 2026)
+    const pkW = typeof Prank !== 'undefined' && Prank.waiting(), pk = typeof Prank === 'undefined' ? '' : `<button class="vm-pk${pkW ? ' on' : ''}" type="button" data-a="prank"><span aria-hidden="true">🕵️</span><span><b>${Prank.dot() ? 'มีคนแอบเข้าห้องคุณ!' : 'ใครแอบเข้าห้อง?'}</b><small>${pkW ? 'แตะเพื่อไขคดี' : Prank.madeToday() ? 'อ่านหนังสือพิมพ์' : 'ไปแกล้งห้องเพื่อน'}</small></span></button>`;
     const left = gr.filter(h => !h.includes(' ok"')).length;
-    const sig = [pt && petFed(pt), nm, tt, p.lv, Math.round(pf * 1000), id, x.lv, Math.round(x.frac * 1000), g, p.coins | 0, inf.kind, inf.where, inf.tm, full, !!mL, open, pt && pt.coat, gr.join('')].join('|'); if (sig === mmoSig) return; mmoSig = sig;
+    const sig = [pt && petFed(pt), nm, tt, p.lv, Math.round(pf * 1000), id, x.lv, Math.round(x.frac * 1000), g, p.coins | 0, inf.kind, inf.where, inf.tm, full, !!mL, open, pt && pt.coat, gr.join(''), pk].join('|'); if (sig === mmoSig) return; mmoSig = sig;
     mmoEl.innerHTML = `<div class="vm-col"><button class="vm-card" type="button" data-mmo="sk" aria-label="เปิดโปรไฟล์ · ความชำนาญ"><span class="vm-n"><b>${escH(nm)}</b><i>${escH(tt)}</i></span>
       <span class="vm-l"><span class="vm-k">Lv ${p.lv || 1}</span><span class="vm-bar"><i style="width:${pf * 100}%"></i></span><small>${(pf * 100).toFixed(1)}%</small></span>
       <span class="vm-l"><span class="vm-k">${d[3]} Lv ${x.lv}</span><span class="vm-bar sk"><i style="width:${(x.hi ? x.frac : 1) * 100}%"></i></span><small>${x.hi ? (x.frac * 100).toFixed(1) + '%' : 'MAX'}</small></span>
       <span class="vm-r"><span>🪙 ${fmtN(p.coins | 0)}</span>${inf.kind != null ? `<span title="น้ำใจ">💗 ${fmtN(inf.kind)}</span>` : ''}<span title="อิฐ">🧱 ${fmtN(Prog.bricks().n)}</span></span>
       ${inf.where ? `<span class="vm-p">${escH(inf.where)}${inf.tm ? ` · ${escH(inf.tm)}` : ''}</span>` : ''}</button>
+      ${pk}
       <div class="vm-goals${open ? ' open' : ''}"><button class="vm-gh" type="button" data-a="goals" aria-expanded="${open}">🎯 เป้าวันนี้ <b>${left ? `เหลือ ${left}` : 'ครบ ✓'}</b><span>${open ? '▴' : '▾'}</span></button>${open ? gr.join('') : ''}</div></div>
       <div class="vm-btns"><button class="vm-star${g ? ' glow' : ''}" type="button" data-mmo="sk" aria-label="ความชำนาญ${g ? ' · มีของปลดล็อกใหม่' : ''}" title="ความชำนาญ (K)">⭐</button>
       <button class="vm-b" type="button" data-a="bag" title="กระเป๋า (B)" aria-label="กระเป๋า">🎒</button>
@@ -511,7 +514,7 @@ const Village = (() => {
   function hudAct(e) {
     const a = e.target.closest('[data-a]'); if (!a) return false; const k = a.dataset.a;
     if (k === 'loy') act(loyOn() ? LOYC : CLEANC); else if (k === 'play') act({ alist: 1 }); else if (k === 'home') { const L = myLot(); if (L) act(L); }
-    else if (k === 'pet') act('pet'); else if (k === 'bag') { if (W && W.bag) W.bag(); } else if (k === 'board') act('board'); else if (k === 'full') setFull(); else if (k === 'skfarm') goSkill('farm');
+    else if (k === 'pet') act('pet'); else if (k === 'bag') { if (W && W.bag) W.bag(); } else if (k === 'board') act('board'); else if (k === 'full') setFull(); else if (k === 'skfarm') goSkill('farm'); else if (k === 'prank') Prank.go();
     else if (k === 'goals') { goalOpen = !goalsOpen(); try { localStorage.setItem('hra_vgoal', goalOpen ? '1' : '0'); } catch (_) {} mmoSig = ''; renderMMO(); }
     else return false; return true;
   }
@@ -1804,7 +1807,7 @@ const Village = (() => {
     mount(slot) { if (!slot) return; if (!on()) { slot.remove(); return; } if (!el) build(); slot.replaceWith(el); renderBar(); },
     show() { if (!el) return; start(); renderBar(); requestAnimationFrame(() => { resize(); if (world) cam = camTarget(); send(true); }); },
     setGarden, needs,
-    hud: () => renderMMO(), meAt() { if (!meAt || !wrapEl || !visible()) return null; const r = wrapEl.getBoundingClientRect(); return r.width ? [r.left + meAt[0], r.top + meAt[1]] : null; }, go: id => goSkill(id), presence: () => send(true),
+    nav: () => renderNav(), hud: () => renderMMO(), meAt() { if (!meAt || !wrapEl || !visible()) return null; const r = wrapEl.getBoundingClientRect(); return r.width ? [r.left + meAt[0], r.top + meAt[1]] : null; }, go: id => goSkill(id), presence: () => send(true),
     // walk into 🕹️ ตึกเกม (to a machine when id is given); waits for the engine to load the first time
     party(n = 0) { if (W && W.arcade) return void W.arcade.to('party', partyIn); if (n < 60) setTimeout(() => Village.party(n + 1), 150); },
     arcade(id, n = 0) { if (W && W.arcade) return void W.arcade.walk(id || ''); if (n < 60) setTimeout(() => Village.arcade(id, n + 1), 150); },

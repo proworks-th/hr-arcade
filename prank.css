@@ -1,0 +1,34 @@
+/* ใครแอบเข้าห้องฉัน? (prank.js) */
+.prank{max-width:1100px;margin:0 auto}
+.pk-title{margin:4px 0 12px;font-size:24px;text-align:center;text-wrap:balance}
+.pk-desk{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr) minmax(0,1.1fr);gap:14px;align-items:start}
+.pk-card{background:var(--t-surface);border:var(--t-bw) solid var(--line);border-radius:var(--t-r);box-shadow:var(--t-shadow);padding:14px 16px}
+.pk-card h3{margin:0 0 8px;font-size:18px}.pk-card h3 small{font-weight:400;color:var(--muted);font-size:13px}.pk-card p{margin:0 0 10px;line-height:1.55}
+.pk-case.hot{background:#fff1c9}.pk-case .btn.big{width:100%}
+.pk-list{display:grid;gap:8px;max-height:min(46vh,420px);overflow:auto;padding:2px 4px 4px 2px}
+.pk-who{display:flex;align-items:center;gap:12px;text-align:left;min-height:52px;padding:6px 12px}.pk-who span{display:grid;min-width:0;line-height:1.35}.pk-who b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pk-who small{font-weight:400;color:var(--muted);font-size:13px}.pk-who:disabled{opacity:.5;cursor:default}
+.pk-paper{background:#f7f1e1;border-radius:2px;color:#2e2a26}.pk-mast{display:flex;justify-content:space-between;align-items:baseline;gap:8px;border-bottom:4px double #2e2a26;margin-bottom:10px}.pk-mast h3{margin:0 0 6px;font-size:22px}.pk-mast small{font-size:13px}
+.pk-paper h4{margin:0 0 6px;font-size:21px;line-height:1.3;text-wrap:balance}.pk-paper h5{margin:12px 0 4px;padding-top:8px;border-top:1px solid #2e2a2655;font-size:14px}.pk-paper ul{margin:0;padding-left:18px;font-size:14.5px;line-height:1.55;overflow-wrap:anywhere}.pk-other{font-size:13.5px!important}
+.pk-off{display:flex;align-items:center;gap:10px;margin:14px 2px 0;min-height:44px;cursor:pointer;width:fit-content}.pk-off input{width:44px;height:44px;margin:0;accent-color:var(--t-main);flex:none}
+.pk-hud{justify-content:center}.pk-load{text-align:center;margin:60px 0}.pk-msg,.pk-end{margin:24px auto}.pk-end .pxi{height:92px}.pk-sum{font-size:17px}
+/* wide rooms: never smaller than 25 px a cell, the box scrolls sideways instead */
+.prank .g2box{justify-content:safe center;overflow-x:auto;padding-bottom:8px}
+.prank .g2box canvas{flex:none;width:max(min(100%,calc((100dvh - var(--chrome) - 150px) * var(--ar))),calc(var(--cols) * 25px))}
+.pk-say{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:center;text-align:center;min-height:48px;margin-top:6px}
+.pk-tray{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:center;margin-top:6px}.pk-tray[hidden]{display:none}.pk-tray .muted{width:100%;text-align:center;font-size:14px}
+.pk-it{width:50px;height:50px;padding:4px;display:grid;place-items:center}.pk-it img{max-width:36px;max-height:38px;min-height:26px;object-fit:contain}
+.pk-clue{max-width:560px;margin:0 auto 16px;padding:12px 18px;text-align:center;background:var(--t-parch);border:var(--t-wood-frame);border-radius:var(--t-wood-r);color:var(--t-wood-ink)}.pk-clue small{display:block;font-size:14px}.pk-clue b{font-size:21px;line-height:1.4}
+.pk-sus{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;max-width:860px;margin:0 auto 10px;align-items:start}.pk-s{display:grid;gap:6px;justify-items:center;text-align:center;min-width:0}.pk-s>b,.pk-pick b{overflow-wrap:anywhere;line-height:1.3}
+.pk-pick{width:100%;display:grid;justify-items:center;gap:6px;padding:12px 8px;font:inherit;color:inherit;cursor:pointer;background:var(--t-surface);border:var(--t-bw) solid var(--line);border-radius:var(--t-r);box-shadow:var(--t-shadow)}.pk-pick[aria-pressed=true]{background:var(--t-main);color:var(--t-main-ink)}
+.pk-s details{width:100%;font-size:14px}.pk-s summary{min-height:44px;display:grid;place-items:center;cursor:pointer;list-style:none;text-decoration:underline;text-underline-offset:3px}.pk-s summary::-webkit-details-marker{display:none}.pk-s ul{margin:0;padding:8px 10px;list-style:none;background:var(--t-surface2);border-radius:8px;line-height:1.6;text-align:left}
+.pk-sus.small{max-width:520px;margin-bottom:16px}.pk-lead{text-align:center;margin:-4px 0 16px}
+.pk-clues{display:grid;gap:10px;max-width:520px;margin:0 auto}.pk-clues .btn{display:grid;gap:2px;padding:12px 16px;text-align:left}.pk-clues b{font-size:17px}.pk-clues small{font-weight:400;color:var(--muted);font-size:14px}
+.me-nav .prank-btn.dot::after{content:'';position:absolute;top:4px;right:10px;width:8px;height:8px;border-radius:50%;background:var(--pink)}
+/* touch screens: the fixed ออก button owns the top-left corner; the spare height goes to a bigger room */
+html.touch .prank{padding:60px 8px 0}html.touch .prank .g2box canvas{width:max(100%,calc(var(--cols) * 32px))}
+@media (max-width:900px){.pk-desk{grid-template-columns:1fr}.pk-list{max-height:none}}
+@media (max-width:560px){.pk-sus{grid-template-columns:repeat(2,minmax(0,1fr))}.pk-sus.small{grid-template-columns:repeat(4,minmax(0,1fr));font-size:13px}.pk-title{font-size:21px}}
+/* the village HUD button, under the name card */
+.vm-pk{display:flex;align-items:center;gap:8px;min-height:44px;padding:4px 10px;font:inherit;text-align:left;color:#2e2a36;cursor:pointer;background:rgba(255,250,243,.93);border:2px solid #3a2a20;border-radius:12px;box-shadow:0 3px 0 #3a2a2066;flex:none;position:relative}
+.vm-pk>span:first-child{font-size:20px}.vm-pk>span:last-child{display:grid;min-width:0;line-height:1.25}.vm-pk b{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.vm-pk small{font-size:12px}
+.vm-pk.on{background:#ffe08a}.vm-pk.on::after{content:'';position:absolute;right:-4px;top:-4px;width:12px;height:12px;border-radius:50%;background:#ff5c5c;border:2px solid #fff}
