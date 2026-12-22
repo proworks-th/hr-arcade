@@ -334,7 +334,7 @@ def office(page, base, shot):
     page.goto(base + '/index.html?test=1')
     page.wait_for_function('window.__app', timeout=3000)
     page.evaluate("localStorage.setItem('hra_name', JSON.stringify('ทดสอบ'))")
-    page.click('#officeBtn')
+    page.evaluate("document.querySelector('#officeBtn').click()")   # like the village menu does: the bar itself hides once the player has a name
     page.wait_for_selector('.office .shop-grid', timeout=3000)
     page.wait_for_timeout(600)
     shot('office')
@@ -344,7 +344,7 @@ def farm(page, base, shot):
     page.goto(base + '/index.html?test=1')
     page.wait_for_function('window.__app', timeout=3000)
     page.evaluate("localStorage.setItem('hra_name', JSON.stringify('ทดสอบ'))")
-    page.click('#farmBtn')
+    page.evaluate("document.querySelector('#farmBtn').click()")
     page.wait_for_selector('.farm .shop-grid', timeout=3000)
     page.mouse.click(*page.evaluate("(()=>{const r=document.querySelector('.farm canvas').getBoundingClientRect();return [r.left+r.width*.15,r.top+r.height*.4]})()"))
     page.wait_for_timeout(700)
