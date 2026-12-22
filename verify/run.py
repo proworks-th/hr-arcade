@@ -897,6 +897,55 @@ def forest(page, base, shot):
         raise AssertionError('forest wrong: ' + json.dumps(bad, ensure_ascii=False))
 
 
+def welcome(page, base, shot):
+    """First visit: pick a name, arrive in the village under that name. Then error reports: recorded once, no nickname, noise ignored, shown on stats.html."""
+    page.goto(base + '/index.html?test=1&onboard')
+    page.wait_for_selector('.onb input', timeout=5000)
+    page.wait_for_timeout(500)
+    shot('welcome')
+    if page.evaluate("document.querySelector('.onb [data-go]').getBoundingClientRect().height") > 70:
+        raise AssertionError('welcome button is huge (the .panel .big emoji size)')
+    if page.locator('.overlay').count() != 1:
+        raise AssertionError('first visit: only the welcome may be open')
+    page.fill('.onb input', 'น้องใหม่')
+    with page.expect_navigation(wait_until='commit'):   # the greeting shows for 2 s and may be gone before a slow page counts as loaded
+        page.click('.onb [data-go]')
+    page.wait_for_function("document.body && /ยินดีต้อนรับ น้องใหม่/.test(document.body.innerText)", timeout=15000)
+    page.wait_for_function("window.__app && typeof Village !== 'undefined' && Village._dbg.ready && Village._dbg.me", timeout=15000)
+    st = page.evaluate("() => ({ n: Village._dbg.W.me.el.textContent, onb: !!document.querySelector('.onb'), vil: !!document.querySelector('.vil-wrap')?.getBoundingClientRect().height })")
+    if 'น้องใหม่' not in (st['n'] or '') or st['onb'] or not st['vil']:
+        raise AssertionError('new player in the village: ' + json.dumps(st, ensure_ascii=False))
+    shot('welcome-village')
+    # error reports. Dispatched events, not thrown errors: a real throw would (rightly) fail this harness
+    r = page.evaluate("""async () => {
+      const err = (message, filename) => dispatchEvent(new ErrorEvent('error', { message, filename, lineno: 12, colno: 3 })), here = location.origin + '/farm.js?v=9';
+      err('TypeError: boom for น้องใหม่', here); err('TypeError: boom for น้องใหม่', here);
+      err('Script error.', ''); err('ResizeObserver loop limit exceeded', here); err('x is not defined', 'chrome-extension://abc/x.js');
+      dispatchEvent(new PromiseRejectionEvent('unhandledrejection', { promise: Promise.resolve(), reason: new DOMException('play() failed', 'NotAllowedError') }));
+      dispatchEvent(new PromiseRejectionEvent('unhandledrejection', { promise: Promise.resolve(), reason: undefined }));
+      const before = ErrLog.read().length, saved = JSON.stringify(localStorage.getItem('errq') || ''); await ErrLog.send();
+      const M = await import('/verify/mocks/firebase-database.js'), all = (await M.get(M.ref(null, 'rooms/_stat'))).val() || {}, x = Object.values(all).flatMap(d => Object.values(d.x || {}));
+      for (let i = 0; i < 9; i++) err('flood ' + i, here);
+      return { before, left: ErrLog.read().length, x, saved }; }""")
+    x = r['x']
+    if r['before'] != 2 or len(x) != 2 or 'น้องใหม่' in json.dumps([x, r['saved']], ensure_ascii=False) or r['left'] != 3:
+        raise AssertionError('error reports: ' + json.dumps(r, ensure_ascii=False))
+    b = [e for e in x if 'boom' in e['m']][0]
+    if b['f'] != 'farm.js:12:3' or b['n'] != 1 or len(b['p']) != 1 or not b['v'] or b['s'] != 'hub':
+        raise AssertionError('error report fields: ' + json.dumps(b, ensure_ascii=False))
+    # the owner's page: this tab keeps the mock database alive for the second one
+    p2 = page.context.new_page()
+    try:
+        p2.goto(base + '/stats.html?test=1')
+        p2.wait_for_selector('td.err', timeout=8000)
+        if 'boom' not in p2.inner_text('body') or 'farm.js:12:3' not in p2.inner_text('body'):
+            raise AssertionError('stats page does not show the error report')
+        p2.evaluate("document.querySelector('td.err').scrollIntoView({ block: 'center' })")
+        p2.screenshot(path=str(OUT / f'welcome-stats-{page.viewport_size["width"]}.png'))
+    finally:
+        p2.close()
+
+
 PRANK_SEED = """async () => {
   localStorage.setItem('hra_name', JSON.stringify('ทดสอบ'));
   const M = await import('/verify/mocks/firebase-database.js'), now = Date.now(), d = Prank.day(), y = new Date(now + 7 * 3600e3 - 864e5).toISOString().slice(0, 10).replace(/-/g, '');
@@ -1047,7 +1096,7 @@ def prank(page, base, shot):
     page.wait_for_selector('.pk-case.hot', timeout=3000)
 
 
-SCREENS = {'office': office, 'prank': prank, 'farm': farm, 'hub': hub, 'news': news, 'tower': tower, 'village': village, 'forest': forest, 'spot': solo('spot'), 'run': solo('run'), 'whack': solo('whack'), 'stack': solo('stack', 600),
+SCREENS = {'office': office, 'prank': prank, 'farm': farm, 'hub': hub, 'news': news, 'welcome': welcome, 'tower': tower, 'village': village, 'forest': forest, 'spot': solo('spot'), 'run': solo('run'), 'whack': solo('whack'), 'stack': solo('stack', 600),
            'tetris': solo('tetris'), 'stamp': solo('stamp'), 'barista': solo('barista', 2500), 'toss': solo('toss'), 'slack': solo('slack', 2000), 'conga': solo('conga', 2000), 'prism': solo('prism'), 'desk': solo('desk'), 'dungeon': dungeon, 'dungeon-leave': dungeon_leave,
            'party': party2d}
 

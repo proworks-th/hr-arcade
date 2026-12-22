@@ -9,6 +9,7 @@ var F=0;try{F=+localStorage.getItem('hra_dev_dt')||0}catch(e){}window.__devDT=F;
 class D extends R{constructor(...a){a.length?super(...a):super(R.now()+F)}static now(){return R.now()+F}}window.Date=D;})();</script>
 <!-- ?test=1 swaps Firebase for in-memory mocks (verify/); does nothing for normal visits -->
 <script src="verify/testmode.js?v=2"></script>
+<script src="errlog.js?v=1"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>ห้องพักสมอง · HR Arcade</title>
 <link rel="icon" id="favicon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🕹️</text></svg>">
@@ -192,6 +193,7 @@ button.pk:hover{transform:translateY(-2px)}div.pk{cursor:default}.pk b{font-size
 .onb-who button{width:68px;height:80px;border:3px solid transparent;border-radius:14px;background:#f6efe4;cursor:pointer}
 .onb-who button.on{border-color:var(--line);background:var(--yel)}.onb-who img{height:60px;image-rendering:pixelated}
 .onb input{font:inherit;font-size:18px;width:100%;max-width:300px;border:3px solid var(--line);border-radius:12px;padding:8px 12px;text-align:center}
+.onb-go{font-size:18px;padding:12px 28px}
 .onb input.err{border-color:var(--bad)}
 .onb-tips{text-align:left;font-size:14px;margin:12px auto 4px;padding-left:20px;max-width:340px;color:var(--muted)}
 .me{flex-wrap:nowrap}@media (max-width:520px){.me .bl{display:none}.me{flex-wrap:wrap}.me-main{flex:1 1 calc(100% - 64px)}.me>.btn{flex:1}}
@@ -846,7 +848,7 @@ html.touch #hub .vil-bar{flex-wrap:wrap;white-space:normal;overflow:visible}html
 <script src="village.js?v=68"></script>
 <script src="farm.js?v=15"></script>
 <script src="cloud.js?v=12"></script>
-<script src="news.js?v=31"></script>
+<script src="news.js?v=32"></script>
 <script>
 'use strict';
 /* ---------- utils ---------- */
@@ -893,7 +895,7 @@ $('#muteBtn').onclick=()=>{muted=!muted;store.set('muted',muted);renderMute()};
 
 /* ---------- online services (online.js, Firebase): ranking, presence, feed ---------- */
 let onlineMod=null;
-const loadRank=()=>onlineMod||(onlineMod=import('./online.js?v=45'));
+const loadRank=()=>onlineMod||(onlineMod=import('./online.js?v=46'));
 const loadOnline=loadRank;
 const PIX_AVAS=['p_office','p_woffice','p_whealth','p_tech','p_cat','p_dog'];
 const myAva=()=>{const a=store.get('partyAva','p_office');return PIX_AVAS.includes(a)?a:'p_office'};
@@ -1028,16 +1030,17 @@ function onboarding(){
   if(store.get('name','').trim()||store.get('onboarded',false))return;
   if(window.__TEST__&&!/onboard/.test(location.search))return;
   let who=meWho();const ov=document.createElement('div');ov.className='overlay';
-  ov.innerHTML=`<div class="panel popin onb"><h2>👋 ยินดีต้อนรับสู่ห้องพักสมอง</h2><p class="muted">เลือกตัวละครกับตั้งชื่อเล่น แล้วเข้าห้องปาร์ตี้ไปเจอเพื่อนได้เลย</p>
+  ov.innerHTML=`<div class="panel popin onb"><h2>👋 ยินดีต้อนรับสู่หมู่บ้าน</h2><p class="muted">เลือกตัวละครกับตั้งชื่อเล่น แล้วเข้าไปเจอเพื่อนร่วมงานได้เลย</p>
     <div class="onb-who">${MI_PEOPLE.map(w=>`<button type="button" data-w="${w}" class="${w===who?'on':''}"><img src="assets/mi/${w}_down.png" alt="${w}"></button>`).join('')}</div>
     <input maxlength="20" placeholder="ชื่อเล่น เช่น พล" aria-label="ชื่อเล่น">
-    <ul class="onb-tips"><li>🚶 คลิกพื้นในห้องเพื่อเดิน</li><li>💬 พิมพ์คุยกับเพื่อนด้านล่างห้อง</li><li>🎉 กด "เล่นปาร์ตี้" เล่นพร้อมกันทั้งห้อง</li><li>🎮 เกมเดี่ยวอยู่ใต้ห้อง เล่นได้เหรียญไปแต่งห้อง</li></ul>
-    <div class="row"><button class="btn primary big" data-go>เข้าห้องเลย</button></div>
+    <ul class="onb-tips"><li>🚶 ${Phone.touch?'แตะ':'คลิก'}พื้นเพื่อเดินไปรอบหมู่บ้าน</li><li>🕹️ เล่นเกมใน<b>ตึกเกม</b> ได้เหรียญ 🪙</li><li>🏠 เอาเหรียญไปแต่งห้อง แต่งตัว ปลูกผัก</li><li>🕵️ ไขคดี "ใครแอบเข้าห้อง?" ได้ทุกวัน</li></ul>
+    <div class="row"><button class="btn primary onb-go" data-go>เข้าหมู่บ้านเลย</button></div>
     <button class="linkbtn" type="button" data-g>เคยเล่นแล้ว? เข้าด้วย Google</button></div>`;
   ov.querySelectorAll('[data-w]').forEach(b=>b.onclick=()=>{who=b.dataset.w;ov.querySelectorAll('[data-w]').forEach(x=>x.classList.toggle('on',x===b))});
   const inp=ov.querySelector('input'),go=()=>{const n=inp.value.trim();if(!n){inp.focus();inp.classList.add('err');return}
-    store.set('name',n);store.set('onboarded',true);const p=Prog.get();p.who=who;Prog.put(p);ov.remove();renderHub();presence();Prank.boot();
-    toast(`ยินดีต้อนรับ ${n}! ลองพิมพ์ทักเพื่อนในห้องดู 👋`)};
+    store.set('name',n);store.set('onboarded',true);const p=Prog.get();p.who=who;Prog.put(p);
+    // the village engine reads the name once, when it starts: start again, or a new player stays "คุณ" (and plants crops as "คุณ") until the next visit
+    try{sessionStorage.setItem('hi',n)}catch(e){}location.reload()};
   ov.querySelector('[data-go]').onclick=go;ov.querySelector('[data-g]').onclick=()=>Cloud.google();inp.onkeydown=e=>{if(e.key==='Enter')go()};
   document.body.appendChild(ov);setTimeout(()=>inp.focus(),50);
 }
@@ -1911,9 +1914,11 @@ let feedOpen=false;
 function showHelp(){
   const ov=document.createElement('div');ov.className='overlay';
   ov.innerHTML=`<div class="panel popin help" style="text-align:left"><h2 style="text-align:center">❓ วิธีเล่น</h2>
-    <p>🙈 <b>หัวหน้าเดินมา?</b> กด <b>Esc</b> (หรือ <b>\`</b>) หรือปุ่ม 🙈 มุมขวาล่าง → จอกลายเป็นไฟล์ Excel ทะเบียนวันลาทันที เกมหยุด เสียงเงียบ ชื่อแท็บเปลี่ยน</p>
+    <p>🏘️ <b>หมู่บ้าน</b>: แตะพื้นเพื่อเดิน แตะของหรือประตูเพื่อใช้ · เกมทั้งหมดอยู่ใน 🕹️ <b>ตึกเกม</b> · เป้าหมายของวันนี้อยู่มุมซ้ายบน</p>
+    <p>🕵️ <b>ใครแอบเข้าห้อง?</b>: หาของที่เปลี่ยนไปในห้อง 3 จุด แล้วชี้ตัวคนร้าย · แอบแกล้งห้องเพื่อนได้วันละ 1 ครั้ง · เฉลยในหนังสือพิมพ์เช้าวันถัดไป</p>
+    <p>🙈 <b>หัวหน้าเดินมา?</b> กด <b>Esc</b> (หรือ <b>\`</b>) หรือปุ่ม 🙈 มุมขวาบน (บนมือถืออยู่ในเมนู 🧭) → จอกลายเป็นไฟล์ Excel ทะเบียนวันลาทันที เกมหยุด เสียงเงียบ ชื่อแท็บเปลี่ยน</p>
     <p>↩️ กลับมาเล่นต่อ: กด <b>Esc</b> อีกครั้ง หรือแตะคำว่า <b>"พร้อม"</b> ที่มุมซ้ายล่างของ Excel</p>
-    <p>🏆 คะแนนส่งเข้า<b>อันดับรวม</b>อัตโนมัติตอนจบเกม ใช้ชื่อเล่นด้านบน — อย่าใช้ชื่อซ้ำกับเพื่อน</p>
+    <p>🏆 คะแนนส่งเข้า<b>อันดับรวม</b>อัตโนมัติตอนจบเกม ใช้ชื่อเล่นของคุณ — อย่าใช้ชื่อซ้ำกับเพื่อน</p>
     <p>🎯 ภารกิจวันนี้ทุกคนได้ชุดเดียวกัน ทำครบ 3 ข้อ = 🔥 ต่อเนื่อง</p>
     <p>📋 จบเกมแล้วกด "อวดในไลน์" เพื่อคัดลอกคะแนนไปแปะในกลุ่ม</p>
     <p>🎉 <b>ห้องปาร์ตี้</b> (ประตูชมพูในตึกเกม): คลิกพื้นหรือกดลูกศรเพื่อเดิน · Enter แล้วพิมพ์คุย · กด 🎉 เล่นปาร์ตี้ = ทุกคนในห้องเล่นด้วยกัน (เต้น / ชักเย่อ / วิ่งไปตอกบัตร) · 🔗 ชวน = คัดลอกลิงก์ไปแปะในไลน์</p>
@@ -2003,6 +2008,7 @@ function renderHub(){
 }
 renderHub();
 onboarding();
+try{const hi=sessionStorage.getItem('hi');if(hi){sessionStorage.removeItem('hi');setTimeout(()=>toast(`ยินดีต้อนรับ ${hi}! ${Phone.touch?'แตะ':'คลิก'}พื้นเพื่อเดินดูรอบหมู่บ้าน 👋`),900)}}catch(e){}
 Cloud.boot();Stats.boot();setTimeout(()=>Prank.boot(),2000);$('#newsBtn').onclick=News.open;News.boot();setTimeout(roomNews,2500);setTimeout(claimCups,3500);
 // a run cut off by a closed or killed tab: settle the banked checkpoint once the save has synced
 setTimeout(()=>{if(Cloud.reloading||inGame())return;const p=store.get('pend',null);if(p)settleRun(p)},3000);

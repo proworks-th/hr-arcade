@@ -371,6 +371,12 @@ export function stat(kind,id,aid,n=1){
   if((kind==='s'||kind==='o')&&aid)set(ref(D,`${b}/p/${k}/${cl(aid)}`),1);
   return runTransaction(ref(D,kind==='g'||kind==='s'||kind==='o'?`${b}/${kind}/${k}`:`${b}/${kind}`),c=>(+c||0)+1);
 }
+// error reports (errlog.js): rooms/_stat/{day}/x/{id}={m:message,f:file:line,b:browser,v:news id,s:screen,n:page loads hit,t,p:{anonId:1}}
+export function errAdd(r,aid){
+  if(!FIREBASE_CONFIG)return Promise.resolve();
+  const ok=x=>String(x||'').replace(/[.#$\[\]\/]/g,'_').slice(0,16)||'x';
+  return runTransaction(ref(db(),`rooms/_stat/${buckets().d}/x/${ok(r.id)}`),c=>({m:r.m||'',f:r.f||'',b:r.b||'',v:r.v||'',s:r.s||'',n:((c&&c.n)||0)+1,t:Date.now(),p:{...((c&&c.p)||{}),[ok(aid)]:1}}));
+}
 export async function stats(){if(!FIREBASE_CONFIG)return{};const s=await get(ref(db(),'rooms/_stat'));return s.val()||{}}
 
 /* ---------- weekly office awards: rooms/_wk/{week}/{cat}/{nameKey}={n,v} ---------- */
