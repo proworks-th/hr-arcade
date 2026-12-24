@@ -2,7 +2,7 @@
 // no database. ?day=YYYY-MM-DD another scene · ?fresh=1 forget progress · window.__find for tests. Rules: _test/references-find.md
 'use strict';
 (async () => {
-  const $ = s => document.querySelector(s), F = FindScene, Q = new URLSearchParams(location.search), HINTS = 3, KEY = 'find_proto';
+  const $ = s => document.querySelector(s), F = FindScene, Q = new URLSearchParams(location.search), HINTS = 5, KEY = 'find_proto';
   const cv = $('#cv'), ctx = cv.getContext('2d'), [world, wg] = mk(F.W, F.H), [mid, mg] = mk(8, 8);
   function mk(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')]; }
   const dayStr = n => new Date(Date.now() + 7 * 36e5 + n * 864e5).toISOString().slice(0, 10), nextDay = d => new Date(Date.parse(d) + 864e5).toISOString().slice(0, 10);
@@ -27,7 +27,7 @@
   const gotN = () => Object.keys(st.got).length, friendsLeft = () => sc.targets.filter((t, i) => t.kind === 'friend' && !st.got[i]).length;
   function openDay(d) { day = d; veil = false;   // veil = tomorrow's scene is on screen: never draw what is hidden in it
     const h = save.hide && save.hide.day === d ? save.hide : null; sc = F.build(d, h); save.days = save.days || {}; const old = save.days[d];
-    st = save.days[d] = old && old.v === 1 && old.me === !!h ? old : { v: 1, me: !!h, got: {}, sec: 0, hints: HINTS, at: {} }; sel = null; ring = null; fx = []; dirty = true; put(); }
+    st = save.days[d] = old && old.v === 2 && old.me === !!h ? old : { v: 2, me: !!h, got: {}, sec: 0, hints: HINTS, at: {} }; sel = null; ring = null; fx = []; dirty = true; put(); }
 
   // ---------- camera ----------
   const inset = () => { const top = 64, el = mode === 'hide' ? $('#hide') : $('#tray'); return { t: top, b: (el.hidden ? 0 : el.offsetHeight) + 18 }; };
@@ -37,17 +37,25 @@
   const toW = (x, y) => [(x - innerWidth / 2) / cam.s + cam.x, (y - innerHeight / 2) / cam.s + cam.y], toS = (x, y) => [(x - cam.x) * cam.s + innerWidth / 2, (y - cam.y) * cam.s + innerHeight / 2];
   function zoomAt(x, y, k) { const [a, b] = toW(x, y); cam.s *= k; cam.s = Math.min(maxS(), Math.max(minS(), cam.s)); cam.x = a - (x - innerWidth / 2) / cam.s; cam.y = b - (y - innerHeight / 2) / cam.s; goal = null; clamp(); }
   function resize() { const d = Math.min(2, devicePixelRatio || 1); cv.width = Math.round(innerWidth * d); cv.height = Math.round(innerHeight * d); clamp(); }
-  function home() { cam = { x: F.W / 2, y: F.H * .42, s: Math.max(minS() * 1.25, innerWidth < 700 ? 2.1 : 2) }; clamp(); }
+  function home() { cam = { x: F.W / 4, y: F.H * .42, s: Math.max(minS() * 1.25, innerWidth < 700 ? 2.1 : 2) }; clamp(); }
 
   // ---------- drawing: the whole scene at 1:1, then enlarged by a whole number and fitted, so pixels stay even ----------
-  let lastF = -1;
+  let lastF = -1, worldKey = '';
   function paint(t) {
     const f = reduced ? 0 : Math.floor(t * 7); if (f === lastF && !dirty && !fx.length && !ring && !goal) return;
+    // the scene itself is only redrawn when something in it changed; dragging and zooming just move the finished picture
+    const wk = [f, day, gotN(), veil, veil && mine ? [mine.x, mine.y, mine.who, mine.h, mine.f, mine.dir] : ''].join('|');
+    if (wk !== worldKey) { worldKey = wk; drawWorld(f); }
+    blit(t); lastF = f; dirty = false;
+  }
+  function drawWorld(f) {
     wg.clearRect(0, 0, F.W, F.H); wg.drawImage(sc.ground, 0, 0);
     const people = s => s.frames[(f + s.ph) % 6];
     const list = veil && mine && mine.x != null ? [...sc.draw, { frames: F.person(mine), x: Math.round(mine.x) - F.PW / 2, y: Math.round(mine.y) + 2, w: F.PW, h: F.PH, z: Math.round(mine.y) + .1, ph: 0, my: 1 }].sort((a, b) => a.z - b.z || (a.i || 0) - (b.i || 0)) : sc.draw;
     for (const s of list) { if (s.want && (veil || (s.kind !== 'friend' && st.got[sc.targets.indexOf(s)]))) continue;
       const im = s.frames ? people(s) : s.im; if (s.flip) { wg.save(); wg.translate(s.x + s.w, s.y - s.h); wg.scale(-1, 1); wg.drawImage(im, 0, 0); wg.restore(); } else wg.drawImage(im, s.x, s.y - s.h); }
+  }
+  function blit(t) {
     const d = cv.width / innerWidth, S = cam.s * d, k = Math.max(1, Math.ceil(S)), [x0, y0] = toW(0, 0), vw = innerWidth / cam.s, vh = innerHeight / cam.s, ax = Math.floor(x0), ay = Math.floor(y0), aw = Math.ceil(vw) + 2, ah = Math.ceil(vh) + 2;
     if (mid.width !== aw * k || mid.height !== ah * k) { mid.width = aw * k; mid.height = ah * k; }
     mg.imageSmoothingEnabled = false; mg.fillStyle = '#84c669'; mg.fillRect(0, 0, mid.width, mid.height); mg.drawImage(world, -ax * k, -ay * k, F.W * k, F.H * k);
@@ -60,7 +68,6 @@
     fx = fx.filter(p => T() - p.t < p.d); for (const p of fx) { const a = (T() - p.t) / p.d;
       if (p.im) { const [x, y] = toS(p.x, p.y), e = a * a * (3 - 2 * a), X = x + (p.tx - x) * e, Y = y + (p.ty - y) * e - Math.sin(a * Math.PI) * 60, z = cam.s * (1.6 - a * .5); ctx.imageSmoothingEnabled = false; ctx.drawImage(p.im, X - p.im.width * z / 2, Y - p.im.height * z / 2, p.im.width * z, p.im.height * z); }
       else { const [x, y] = toS(p.x + p.vx * a, p.y + p.vy * a + 30 * a * a); ctx.globalAlpha = 1 - a; ctx.fillStyle = p.c; ctx.fillRect(x - 4, y - 4, 8, 8); ctx.globalAlpha = 1; } }
-    lastF = f; dirty = false;
   }
   function tag(wx, wy, s, bg) { const [x, y] = toS(wx, wy); ctx.font = '700 14px "IBM Plex Sans Thai",sans-serif'; const w = ctx.measureText(s).width + 14; ctx.fillStyle = bg; ctx.fillRect(x - w / 2, y - 23, w, 23); ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(s, x, y - 11); }
   const burst = (x, y) => { if (reduced) return; for (let i = 0; i < 16; i++) { const a = i / 16 * 6.28, v = 18 + i % 4 * 6; fx.push({ t: T(), d: .7, x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 14, c: ['#ffd34d', '#ff5d6c', '#58b7ff', '#fffaf3'][i % 4] }); } };
@@ -103,7 +110,7 @@
   // ---------- cards ----------
   const faces = () => `<div class="faces">${sc.targets.filter(t => t.kind === 'friend').map(t => `<img src="${face(t.look)}" alt="${t.name}">`).join('')}</div>`;
   function intro() { mode = 'intro'; const again = gotN() > 0; modal(`<h1>เพื่อนอยู่ไหน?</h1><p>เพื่อนร่วมงาน 5 คนแอบไปเดินตลาดนัด หาให้เจอ</p>${faces()}
-    <ul class="how"><li><span>👆</span><div>แตะคนที่แต่งตัวเหมือนในภาพข้างล่างจอ ระวังคนหน้าคล้าย</div></li><li><span>🔍</span><div>ลากเพื่อเลื่อน ใช้ล้อเมาส์หรือสองนิ้วเพื่อซูม</div></li><li><span>🐈‍⬛</span><div>มีของซ่อนอีก 21 ชิ้น หาต่อได้ถ้าชอบ</div></li></ul>
+    <ul class="how"><li><span>👆</span><div>แตะคนที่แต่งตัวเหมือนในภาพข้างล่างจอ ระวังคนหน้าคล้าย</div></li><li><span>🔍</span><div>ลากไปดูได้สองฝั่งถนน ใช้ล้อเมาส์หรือสองนิ้วเพื่อซูม</div></li><li><span>🐈‍⬛</span><div>มีของซ่อนอีก ${sc.targets.length - 5} ชิ้น หาต่อได้ถ้าชอบ</div></li></ul>
     <button class="go">${again ? 'เล่นต่อ' : 'เริ่มหา'}</button><p class="mut" style="margin:12px 0 0;text-align:center">ตัวอย่างทดลอง · เพื่อนในภาพเป็นตัวละครสมมติ</p>`); on('#modal .go', play); }
   function play() { mode = 'find'; modal(''); $('#top').hidden = $('#tray').hidden = false; $('#hide').hidden = true; $('#hint').hidden = false; tray(true); clamp(); }
   function friendsDone() { if (mode !== 'find') return; mode = 'card'; hush(); fan(); modal(`<h2>เจอเพื่อนครบ 5 คนแล้ว!</h2><p>ใช้เวลา <b>${mmss(st.sec)}</b> ทีนี้ถึงตาคุณซ่อนบ้าง เลือกที่ซ่อนในตลาดของพรุ่งนี้</p>${faces()}<button class="go">ไปเลือกที่ซ่อน</button><button class="lt" data-x>หาของที่เหลืออีก ${sc.targets.length - gotN()} ชิ้นก่อน</button>`);

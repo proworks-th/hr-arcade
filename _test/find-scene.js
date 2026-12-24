@@ -3,14 +3,14 @@
 // Needs PXA_PAL (solo-games.js), DYE (season-art.js), ACC / drawAcc (wardrobe.js). Rules: _test/references-find.md
 'use strict';
 const FindScene = (() => {
-  const W = 832, H = 592, IM = {};
+  const W = 1664, H = 592, IM = {};
   const WHO = ['adam', 'alex', 'amelia', 'bob'], DIR = { right: 0, up: 1, left: 2, down: 3 };
   const V = 'assets/village/', M = 'assets/mi/', X = 'assets/pixel/';
   const MI = ('bench_cream bench_pink books_desk box_wood crate cake cake_cream cake_slice cake_straw jar jar_gold jar_pot jar_white lamp_beige lamp_blue lamp_red lamp_white ' +
     'floorlamp_blue floorlamp_red floorlamp_white globe globe_blue globe_gold fruit_basket fruit_bowl fruit_grape fruit_veg palm plant_pot plant_small pizza table_light table_wood tree ' +
     'chair_red chair_beige chair_dark chair_white chair_green armchair_wood2 armchair_dark2 sofa_red sofa_brown sofa_white bookshelf cabinet_glass cabinet_plates dresser wardrobe wardrobe2 ' +
-    'vanity vanity2 shop_shelf shop_shelf2 shelf_white blackboard pc_desk desk_book desk_drawer mirror_gold pic_cat pic_sunset pic_land pic_fish cushion_blue cushion_yellow rug_blue rug_green rug_lblue fridge tv locker').split(' ');
-  const PX = 'binder_red binder_blue binder_green box mug p_cat p_dog vending snack bin_blue bin_green bin_red postbox cooler sofa_green sofa_orange cactus plant'.split(' ');
+    'vanity vanity2 shop_shelf shop_shelf2 shelf_white blackboard pc_desk desk_book desk_drawer mirror_gold pic_cat pic_sunset pic_land pic_fish cushion_blue cushion_yellow rug_blue rug_green rug_lblue fridge tv locker filing').split(' ');
+  const PX = 'binder_red binder_blue binder_green box mug p_cat p_dog vending snack bin_blue bin_green bin_red postbox cooler printer sofa_green sofa_orange cactus plant'.split(' ');
   const load1 = (k, src) => new Promise((ok, no) => { const i = new Image(); i.onload = () => { IM[k] = i; ok(); }; i.onerror = () => no(new Error('ภาพโหลดไม่ได้: ' + src)); i.src = src; });
   const load = () => Promise.all([
     ...[['tt', 'tinytown'], ['tf', 'tinyfarm'], ['kc', 'kenney-city'], ['mv', 'maeve-atlas']].map(([k, f]) => load1(k, V + f + '.png')),
@@ -55,6 +55,12 @@ const FindScene = (() => {
     [[7, 11, '#ff5d6c'], [15, 7, '#ffd34d'], [23, 12, '#58b7ff'], [11, 20, '#7ed67a'], [19, 20, '#d38bff']].forEach(([x, y, k]) => { for (let j = -6; j <= 6; j++) for (let i = -6; i <= 6; i++) { const d = i * i + j * j * .8; if (d <= 30) { g.fillStyle = d > 19 ? INK : k; g.fillRect(x + i, y + j, 1, 1); } } g.fillStyle = '#fff'; g.fillRect(x - 2, y - 3, 2, 2); }); return c; });
   const DUCK = () => art('duck', ['...kkkk....', '..kyyyyk...', '..kykyykk..', '.kooyyyk.k.', '..kyyyyykyk', '.kyyYYyyyyk', '.kyyyYYyyyk', '..kyyyyyyk.', '...kkkkkk..'], { k: INK, y: '#ffd84a', Y: '#e8a92c', o: '#ff8a3c' });
   const KEY = () => art('key', ['.kkkk......', 'kyyyykkkkkk', 'kykkyyyyyyk', 'kyyyykkykyk', '.kkkk..k.k.'], { k: INK, y: '#ffcf4a' });
+  // festival stage: curtain, light bar, wooden floor
+  const STAGE = () => once('stage', () => { const [c, g] = cv(168, 96), R = (k, x, y, w, h) => { g.fillStyle = k; g.fillRect(x, y, w, h); };
+    R(INK, 4, 8, 160, 62); for (let x = 0; x < 156; x += 6) { R(x / 6 % 2 ? '#7b3fa0' : '#8f4fb8', 6 + x, 10, 6, 58); R('#6a3390', 6 + x, 10, 1, 58); }
+    R(INK, 0, 0, 168, 9); R('#8a93a3', 1, 1, 166, 3); R('#626b80', 1, 5, 166, 3); for (let i = 0; i < 9; i++) { const x = 10 + i * 18; R(INK, x - 1, 8, 8, 7); R(['#ffd34d', '#ff5d6c', '#58b7ff', '#7ed67a'][i % 4], x, 9, 6, 5); R('#fff', x + 1, 10, 2, 2); }
+    R(INK, 0, 66, 168, 30); R('#e0a66a', 1, 67, 166, 17); for (let y = 71; y < 84; y += 5) R('#c98b52', 1, y, 166, 1); R('#9a5b35', 1, 85, 166, 10); for (let x = 10; x < 166; x += 14) R('#7d4729', x, 85, 1, 10);
+    for (const x of [3, 149]) { R(INK, x, 44, 16, 36); R('#46465e', x + 1, 45, 14, 34); for (const y of [48, 62]) { R(INK, x + 3, y, 10, 10); R('#8a93a3', x + 5, y + 2, 6, 6); R('#46465e', x + 7, y + 4, 2, 2); } } return c; });
   // a soft-edged patch of ground (grass island, pond) drawn straight on the ground picture
   function patch(g, r, x, y, w, h, fill, edge, round) { for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const dx = Math.max(round - i, i - (w - 1 - round), 0), dy = Math.max(round - j, j - (h - 1 - round), 0), d = Math.hypot(dx, dy) - round;
     if (d > 0) continue; const side = Math.min(i, j, w - 1 - i, h - 1 - j, -d); if (side < 2 && r() < .3) continue; g.fillStyle = side < 3 ? edge : fill; g.fillRect(x + i, y + j, 1, 1); } }
@@ -64,8 +70,8 @@ const FindScene = (() => {
     { name: 'แพร', who: 'amelia', h: 'bow~8', f: '' }, { name: 'ต้น', who: 'bob', h: 'cap~6', f: '' }, { name: 'ฝน', who: 'alex', h: 'cat~7', f: '' },
     { name: 'โอ๊ต', who: 'adam', h: 'straw', f: '' }, { name: 'มายด์', who: 'amelia', h: 'beanie~4', f: '' }, { name: 'บอส', who: 'bob', h: 'tophat', f: 'shades' },
     { name: 'กิ๊ฟ', who: 'alex', h: 'bunny', f: '' }, { name: 'เจมส์', who: 'adam', h: 'phones~2', f: '' }];
-  const KINDS = [['cat', 'แมวดำ', 'p_cat'], ['cake', 'เค้กสตรอว์เบอร์รี', 'cake_straw'], ['file', 'แฟ้มแดง', 'binder_red'], ['key', 'กุญแจตู้เอกสาร', null]];
-  const itemIm = k => k === 'key' ? KEY() : k === 'duck' ? DUCK() : IM[KINDS.find(x => x[0] === k)[2]];
+  const KINDS = [['cat', 'แมวดำ', 'p_cat'], ['cake', 'เค้กสตรอว์เบอร์รี', 'cake_straw'], ['file', 'แฟ้มแดง', 'binder_red'], ['key', 'กุญแจตู้เอกสาร', null], ['dog', 'น้องหมาส้ม', 'p_dog'], ['mush', 'เห็ดแดง', null]];
+  const itemIm = k => k === 'key' ? KEY() : k === 'mush' ? crop('tt', 5 * 16, 2 * 16, 16, 16) : k === 'duck' ? DUCK() : IM[KINDS.find(x => x[0] === k)[2]];
   const HATS = ['cap', 'flower', 'phones', 'party', 'cat', 'chef', 'tophat', 'beanie', 'bunny', 'straw', 'bow', 'nurse', 'laurel', 'sprout'], FACES = ['glasses', 'shades', 'mask'];
   const TALK = ['ไม่ใช่ผมครับ ผมแค่มาซื้อผัก', 'หาใครอยู่เหรอคะ?', 'อย่าเพิ่งบอกหัวหน้านะว่าเจอที่นี่', 'ขอชิมก่อนได้ไหม', 'พักเที่ยงเหลืออีกกี่นาที?', 'ผิดคนแล้วจ้า', 'ลดอีกนิดได้ไหมป้า', 'วันนี้วันศุกร์หรือยัง', 'เห็นคนใส่หมวกแถวโน้นนะ', 'ชู่ว... กำลังแอบอู้อยู่', 'คิวนี้ยาวถึงไหนเนี่ย', 'หนูไม่รู้ หนูไม่เห็น'];
 
@@ -85,18 +91,24 @@ const FindScene = (() => {
 
     // ground: grass, a dirt market square, a park island, a pond
     for (let y = 0; y < H; y += 16) for (let x = 0; x < W; x += 16) { const q = r(); tile(gg, 'tt', q < .8 ? 0 : q < .94 ? 1 : 2, x, y); }
-    const gx0 = 1, gx1 = 50, gy0 = 5, gy1 = 35;
+    const gx0 = 1, gx1 = 102, gy0 = 5, gy1 = 35;
     for (let y = gy0; y <= gy1; y++) for (let x = gx0; x <= gx1; x++) { const a = x === gx0 ? 0 : x === gx1 ? 2 : 1, b = y === gy0 ? 12 : y === gy1 ? 36 : 24; tile(gg, 'tt', a + b, x * 16, y * 16); }
-    for (let i = 0; i < 260; i++) { gg.fillStyle = pick(['#d98f5c', '#f3bd8d', '#cf8453']); gg.fillRect(32 + ri(W - 66), 100 + ri(H - 130), 1 + ri(3), 1); }
+    for (let i = 0; i < 520; i++) { gg.fillStyle = pick(['#d98f5c', '#f3bd8d', '#cf8453']); gg.fillRect(32 + ri(W - 66), 100 + ri(H - 130), 1 + ri(3), 1); }
     const grass = '#84c669', grassE = '#5f9c4c', park = [308, 196, 216, 134], pen = [36, 446, 160, 100], pond = [296, 452, 176, 92];
     patch(gg, r, ...park, grass, grassE, 26); patch(gg, r, ...pen, grass, grassE, 12);
     patch(gg, r, pond[0] - 8, pond[1] - 6, pond[2] + 16, pond[3] + 12, grass, grassE, 40); patch(gg, r, ...pond, '#5db4e6', '#3f86bd', 38);
     for (let i = 0; i < 26; i++) { gg.fillStyle = '#a5dcf7'; gg.fillRect(pond[0] + 24 + ri(pond[2] - 52), pond[1] + 12 + ri(pond[3] - 26), 4 + ri(6), 1); }
     solids.push([pond[0] - 2, pond[1], pond[2] + 4, pond[3]]);
 
+    // the road between the two districts, with a crossing you can stand on
+    const RX = 848, cross = [288, 320];
+    for (let y = 0; y < H; y += 16) for (const i of [0, 1]) tile(gg, 'kc', (y >= cross[0] && y < cross[1] ? 73 : 61) + i, RX + i * 16, y);
+    solids.push([RX - 2, 0, 36, cross[0]], [RX - 2, cross[1] + 6, 36, H]);
+    patch(gg, r, 1196, 206, 236, 132, grass, grassE, 14); patch(gg, r, 908, 520, 250, 58, grass, grassE, 22);
+
     // shops along the top
     const row = [['m'], ['b', 5, 0, 36, 52], ['m'], ['b', 6, 6, 42, 58], ['b', 5, 0, 36, 52], ['m'], ['b', 5, 6, 42, 58], ['m']];
-    let bx = 10; for (const b of shuffle(row)) { const im = b[0] === 'm' ? crop('mv', 144, 64, 80, 98) : building(b[1], b[2], b[3], b[4]); const w = im.width; put(im, bx + w / 2, 96, { solid: 40 }); spot(bx + 10 + ri(w - 20), 96 - im.height + 10, 96.5); bx += w + 6 + ri(12); if (bx < W - 40) { put(pick([crop('mv', 70, 188, 24, 36), IM.tree, tiles('kc', [[68], [80]]), tiles('tt', [[4], [16]])]), bx + 6, 98, { solid: 8 }); bx += 20; } }
+    let bx = 10; for (const b of [...shuffle(row), ...shuffle(row)]) { const im = b[0] === 'm' ? crop('mv', 144, 64, 80, 98) : building(b[1], b[2], b[3], b[4]); const w = im.width; if (bx < RX + 48 && bx + w > RX - 14) bx = RX + 50; if (bx + w > W - 6) continue; put(im, bx + w / 2, 96, { solid: 40 }); spot(bx + 10 + ri(w - 20), 96 - im.height + 10, 96.5); bx += w + 6 + ri(12); if (bx < W - 40 && (bx < RX - 26 || bx > RX + 46)) { put(pick([crop('mv', 70, 188, 24, 36), IM.tree, tiles('kc', [[68], [80]]), tiles('tt', [[4], [16]])]), bx + 6, 98, { solid: 8 }); bx += 20; } }
 
     // stalls
     let awn = shuffle([0, 1, 2, 3, 4, 5, 0, 1, 2, 3, 4, 5, 0, 1, 2, 3, 4, 5, 0, 1, 2]), vendors = [];
@@ -109,10 +121,11 @@ const FindScene = (() => {
       else { put(counter(w - 4), x, y, { solid: 0, z: y }); const gs = goods[t]; let gx = x - w / 2 + 5; while (gx < x + w / 2 - 6) { const n = pick(gs), gw = IM[n].naturalWidth; if (gx + gw > x + w / 2 - 2) break; put(n, gx + gw / 2, y - 11 + (gw > 12 ? 1 : 0), { solid: 0, z: y + .2 }); gx += gw + 1 + ri(3); } }
       spot(x - 14 + ri(28), y - 48, y + .5); if (r() < .7) spot(x - 14 + ri(28), y - 11, y + .6);
       vendors.push([x - 8 + ri(17), y - 9]); };
-    for (const x of [58, 122, 186, 250, 316, 456, 520, 584, 648, 712, 772]) stall(x, 172);
+    for (const x of [58, 122, 186, 250, 316, 456, 520, 584, 648, 712, 772, 930, 1216, 1280, 1344, 1408, 1472, 1536, 1600]) stall(x, 172);
     for (const x of [58, 122, 186, 250]) stall(x, 256);
     for (const x of [58, 122, 186, 250]) stall(x, 338);
     for (const x of [58, 122, 186]) stall(x, 420);
+    for (const y of [418, 498]) for (const x of [934, 998, 1062, 1126]) stall(x, y);
 
     // park: big trees, benches, a well, flowers
     const big = () => crop('mv', 96, 176, 32, 48), mid = () => crop('mv', 70, 188, 24, 36);
@@ -142,11 +155,29 @@ const FindScene = (() => {
     put('vending', 502, 420); put('snack', 528, 416); put('cooler', 548, 416);
     put(tiles('kc', [[110, 111], [122, 123]]), 238, 470, { solid: 12 }); put(tiles('kc', [[112, 113], [124, 125]]), 246, 548, { solid: 12 });
 
+    // ---------- district 2, right of the road ----------
+    // festival stage and the audience in front of it
+    put(STAGE(), 1062, 222, { solid: 30 }); spot(1062 + ri(60) - 30, 131, 222.5); for (const x of [1012, 1046, 1080, 1112]) vendors.push([x + ri(9) - 4, 206 - ri(6), 222.4]);
+    const audience = []; for (let y = 246; y <= 336; y += 18) for (let x = 978; x <= 1148; x += 17) if (r() < .72) audience.push([x + ri(5) - 2, y + ri(5) - 2]);
+    // vegetable field, barn, hay
+    for (let k = 0; k < 4; k++) { const y = 232 + k * 28, crop = pick([6, 18, 30, 42, 54, 66, 83]); for (let i = 0; i < 12; i++) { tile(gg, 'tf', i === 0 ? 60 : i === 11 ? 62 : 61, 1216 + i * 16, y - 12); if (r() < .86) put(tiles('tf', [[r() < .8 ? crop : pick([6, 18, 30, 42, 54, 66])]]), 1224 + i * 16, y + 1, { solid: 4 }); } }
+    put(tiles('tf', [[90, 91, 92], [102, 103, 104], [126, 127, 128]]), 1478, 286, { solid: 14 }); spot(1478 + ri(24) - 12, 246, 286.5);
+    for (const [x, y] of [[1520, 262], [1537, 264], [1528, 276], [1446, 304], [1580, 300], [1597, 302], [1590, 314]]) { put(tiles('tf', [[pick([96, 97])]]), x, y, { solid: 8 }); if (r() < .4) spot(x, y - 11, y + .5); }
+    for (let i = 0; i < 6; i++) put(tiles('tf', [[pick([120, 121, 122])]]), 1500 + ri(130), 318 + ri(22), { solid: 5, flip: r() < .5 });
+    // the outdoor office: somebody moved the whole department outside
+    const desk = ['pc_desk', 'desk_book', 'desk_drawer', 'books_desk', 'pc_desk', 'desk_book'];
+    for (const y of [404, 452, 500, 548]) for (let x = 1216 + ri(12); x < 1600; x += 58 + ri(14)) { const n = pick(desk); put(n, x, y, { solid: 9 }); if (r() < .35) spot(x, y - 14, y + .6); if (r() < .75) put(pick(['chair_dark', 'chair_white', 'chair_green', 'armchair_dark2']), x + 24, y + 3, { solid: 5 }); }
+    for (const [n, x, y] of [['filing', 1240, 372], ['locker', 1290, 372], ['locker', 1306, 372], ['locker', 1322, 372], ['blackboard', 1370, 370], ['shelf_white', 1420, 374], ['bookshelf', 1628, 420], ['cooler', 1452, 370], ['printer', 1476, 368], ['vending', 1510, 374], ['snack', 1538, 374], ['cabinet_glass', 1626, 500]]) { put(n, x, y); if (r() < .3) spot(x, y - IM[n].naturalHeight + 5, y + 5); }
+    // picnic on the grass, parked cars, trees along the road
+    for (const [n, x] of [['rug_blue', 944], ['rug_lblue', 1004], ['rug_green', 1064], ['rug_blue', 1122]]) { const y = 556 + ri(8); put(n, x, y, { solid: 0, z: -1 }); put(pick(['fruit_basket', 'cake_slice', 'pizza', 'fruit_grape', 'mug']), x - 4 + ri(9), y - 5, { solid: 4 }); }
+    put(tiles('kc', [[110, 111], [122, 123]]), RX + 16, 150, { solid: 10 }); put(tiles('kc', [[112, 113], [124, 125]]), RX + 16, 216, { solid: 10 }); put(tiles('kc', [[110, 111], [122, 123]]), RX + 16, 430, { solid: 10 }); put(tiles('kc', [[112, 113], [124, 125]]), RX + 16, 540, { solid: 10 });
+    for (const y of [140, 236, 372, 452, 540]) { put(r() < .5 ? tiles('kc', [[68], [80]]) : tiles('kc', [[67], [79]]), RX - 14, y + ri(9), { solid: 7 }); put(tiles('kc', [[86], [98]]), RX + 48, y + 20 + ri(9), { solid: 5 }); }
+
     // free ground for people and clutter: feet box against solid bases
     const freeAt = (x, y, w = 10, h = 4) => x > 24 && x < W - 24 && y > 112 && y < H - 12 && !solids.some(([a, b, c, d]) => x + w / 2 > a && x - w / 2 < a + c && y > b && y - h < b + d);
     const freeSpot = (w, h, tries = 60) => { for (let i = 0; i < tries; i++) { const x = 26 + ri(W - 52), y = 114 + ri(H - 128); if (freeAt(x, y, w, h)) return [x, y]; } return null; };
-    const junk = ['box_wood', 'crate', 'jar', 'jar_pot', 'plant_small', 'plant_pot', 'cushion_blue', 'cushion_yellow', 'bin_blue', 'bin_green', 'bin_red', 'binder_blue', 'binder_green', 'box', 'postbox', 'fruit_basket', 'chair_green', 'p_dog'];
-    for (let i = 0; i < 88; i++) { const p = freeSpot(18, 8); if (!p) continue; put(r() < .6 ? pick(junk) : tiles('tf', [[pick([72, 73, 74, 75, 85, 89, 9, 21, 33, 45, 57, 96, 97, 124])]]), p[0], p[1], { flip: r() < .5, solid: 5 }); }
+    const junk = ['box_wood', 'crate', 'jar', 'jar_pot', 'plant_small', 'plant_pot', 'cushion_blue', 'cushion_yellow', 'bin_blue', 'bin_green', 'bin_red', 'binder_blue', 'binder_green', 'box', 'postbox', 'fruit_basket', 'chair_green'];
+    for (let i = 0; i < 170; i++) { const p = freeSpot(18, 8); if (!p) continue; put(r() < .6 ? pick(junk) : tiles('tf', [[pick([72, 73, 74, 75, 85, 89, 9, 21, 33, 45, 57, 96, 97, 124])]]), p[0], p[1], { flip: r() < .5, solid: 5 }); }
 
     // ---------- crowd ----------
     const order = shuffle(FRIENDS), wanted = order.slice(0, 5).map(f => ({ ...f, dir: pick(['down', 'down', 'left', 'right']) }));
@@ -159,9 +190,10 @@ const FindScene = (() => {
     const anyLook = () => ({ who: pick(WHO), h: r() < .62 ? pick(HATS) + (r() < .6 ? '~' + (1 + ri(12)) : '') : '', f: r() < .2 ? pick(FACES) : '' });
     const nextLook = () => { for (;;) { const l = looks.length ? looks.pop() : anyLook(); if (!clash(l)) return { ...l, dir: pick(['down', 'down', 'down', 'left', 'right', 'up']) }; } };
     const addPerson = (l, x, y, z, extra) => { feet.push([x, y]); return push({ frames: person(l), x: x - PW / 2, y: y + 2, z: z ?? y, look: l, ph: ri(6), ...extra }); };
-    for (const [x, y] of vendors) { const l = nextLook(); l.dir = 'down'; addPerson(l, x, y, y, { kind: 'crowd', say: ri(TALK.length) }); }
+    for (const [x, y, z] of vendors) { const l = nextLook(); l.dir = 'down'; addPerson(l, x, y, z ?? y, { kind: 'crowd', say: ri(TALK.length) }); }
     const targets = []; let meS = null;
-    for (let i = 0; i < 128; i++) { let p; for (let k = 0; k < 30; k++) { p = freeSpot(10, 4); if (p && !near(p[0], p[1], 15)) break; p = null; } if (p) addPerson(nextLook(), p[0], p[1], null, { kind: 'crowd', say: ri(TALK.length) }); }
+    for (const [x, y] of audience) { const l = nextLook(); l.dir = r() < .75 ? 'up' : pick(['left', 'right', 'down']); addPerson(l, x, y, null, { kind: 'crowd', say: ri(TALK.length) }); }
+    for (let i = 0; i < 235; i++) { let p; for (let k = 0; k < 30; k++) { p = freeSpot(10, 4); if (p && !near(p[0], p[1], 15)) break; p = null; } if (p) addPerson(nextLook(), p[0], p[1], null, { kind: 'crowd', say: ri(TALK.length) }); }
     // you come in after the crowd, so the scene you hid in yesterday is the scene everyone gets; a stranger dressed exactly like you changes hat
     if (me) { for (const s of S) if (s.kind === 'crowd' && s.look.who === me.who && base(s.look.h) === base(me.h)) { s.look = { ...s.look, h: me.h ? '' : 'cap' }; s.frames = person(s.look); }
       meS = addPerson({ who: me.who, h: me.h, f: me.f, dir: me.dir || 'down' }, me.x, me.y, me.y, { kind: 'me', name: me.name }); }
@@ -171,11 +203,11 @@ const FindScene = (() => {
         if (top) { vis++; const o = S[id[q]]; if (o && (o.want || o.kind === 'me')) cover++; } if (head && j < head) { hn++; if (top) hv++; } } } return { vis: vis / m.n, head: hn ? hv / hn : 1, cover }; };
     const HEAD = 28;   // rows of a person's picture that hold hat + face
     const far = (x, y, d, k) => targets.every(t => (k && t.kind !== k) || Math.hypot(t.cx - x, t.cy - y) > d);
-    if (!empty) for (const f of wanted) { let best = null; for (let k = 0; k < 500; k++) { const p = freeSpot(10, 4); if (!p || near(p[0], p[1], 11) || !far(p[0], p[1], 130)) continue; const q = probe(person(f)[0], p[0] - PW / 2, p[1] + 2, p[1], HEAD);
+    if (!empty) for (const f of wanted) { let best = null; for (let k = 0; k < 500; k++) { const p = freeSpot(10, 4); if (!p || near(p[0], p[1], 11) || !far(p[0], p[1], k < 300 ? 260 : 130)) continue; const q = probe(person(f)[0], p[0] - PW / 2, p[1] + 2, p[1], HEAD);
         if (q.cover || q.head < .7 || q.vis < .5) continue; const sc = q.vis + (k > 200 ? 0 : r() * .1); if (!best || sc < best[0]) best = [sc, p, q]; if (best && best[0] < .8 && k > 40) break; }
       if (!best) throw new Error('no place for ' + f.name); const [, [x, y], q] = best; const s = addPerson(f, x, y, null, { kind: 'friend', want: 1, name: f.name }); targets.push(Object.assign(s, { cx: x, cy: y - 14, vis: q.vis, head: q.head })); }
     const addItem = (kind, n, want = .6) => { const im = itemIm(kind), w = im.naturalWidth || im.width; for (let c = 0; c < n; c++) { let done = false; for (let k = 0; k < 900 && !done; k++) { let x, y, z; if (kind !== 'duck' && r() < .35 && spots.length) { [x, y, z] = pick(spots); x += ri(9) - 4; } else { const p = freeSpot(w, 4); if (!p) continue; [x, y] = p; z = y; }
-          if (!far(x, y - 5, 26) || !far(x, y - 5, k < 500 ? 120 : 60, kind)) continue; const q = probe(im, x - (w >> 1), y, z); if (q.cover || q.vis < want || (k < 500 && q.vis > .9 && z === y)) continue;
+          if (!far(x, y - 5, 26) || !far(x, y - 5, k < 500 ? 210 : 70, kind)) continue; const q = probe(im, x - (w >> 1), y, z); if (q.cover || q.vis < want || (k < 500 && q.vis > .9 && z === y)) continue;
           const s = push({ im, x: x - (w >> 1), y, z, kind, want: 1 }); targets.push(Object.assign(s, { cx: x, cy: y - s.h / 2, vis: q.vis })); done = true; } if (!done) throw new Error('no place for ' + kind); } };
     if (!empty) { for (const [k] of KINDS) addItem(k, 5); addItem('duck', 1, .62); }
 

@@ -36,7 +36,7 @@ Art rule: CC0 or written permission only. Decided 9 Nov: bricks from games only;
 - Tests: `node _test/dungeon/test-gen.js` · `python _test/dungeon/test-play.py`
 
 ## เพื่อนอยู่ไหน? (24 Dec 2026)
-- `find-proto.html` + `find-proto.js` (screens) + `find-scene.js` (daily market scene from a date seed) - find 5 coworkers and 21 items, then hide yourself in tomorrow's scene and read the morning paper. No database; coworkers and the paper's results are pretend. `?day=YYYY-MM-DD`, `?fresh=1`. Lessons: `references-find.md`
+- `find-proto.html` + `find-proto.js` (screens) + `find-scene.js` (daily market scene from a date seed) - find 5 coworkers and 31 items, then hide yourself in tomorrow's scene and read the morning paper. No database; coworkers and the paper's results are pretend. `?day=YYYY-MM-DD`, `?fresh=1`. Lessons: `references-find.md`
 
 ## Other mockups
 `mockup-*.html`, `wireframe-office.html`, `wireframes.html`, `mock-*.js` (offline mocks for the mockups)

@@ -26,8 +26,9 @@ and reading its Poki page. Only the first level's screen was seen; stage 2+, the
 6. No timer to lose to, no penalty for a wrong tap: strangers answer back instead.
 
 ## Numbers (starting points)
-5 coworkers + 4 kinds × 5 + 1 secret = 26. Three hints. Finding the 5 coworkers already opens the hiding step (short visit);
-all 26 is the long version.
+Market doubled the same day at the owner's request (1664×592, second district across the road).
+5 coworkers + 6 kinds × 5 + 1 secret = 36. Five hints. Finding the 5 coworkers already opens the hiding step (short visit);
+all 36 is the long version.
 
 ## To watch when people try it
-Minutes to find 5 coworkers (aim 2–4), minutes for all 26 (aim 6–10), whether they choose to hide, whether they ask about tomorrow.
+Minutes to find 5 coworkers (aim 2–4), minutes for all 36 (aim 8–14), whether they choose to hide, whether they ask about tomorrow.

@@ -27,7 +27,7 @@ button:focus-visible{outline:3px solid #3a86ff;outline-offset:2px}
 #items::-webkit-scrollbar{display:none}
 .it{flex:none;width:68px;height:92px;padding:2px;border:2px solid transparent;border-radius:8px;background:var(--t-surface2);display:flex;flex-direction:column;align-items:center;justify-content:flex-end;position:relative;line-height:1.35}
 .it.on{border-color:var(--t-main);background:var(--t-main-soft)}
-.it img{image-rendering:pixelated;display:block;margin:auto}
+.it img{image-rendering:pixelated;display:block;margin:auto;max-width:100%;object-fit:contain}
 .it b{font-size:13px;white-space:nowrap}
 .it.done{background:var(--t-main-soft)}.it.done img{opacity:.45}
 .it.done::after{content:'✓';position:absolute;top:0;right:4px;font-weight:700;font-size:20px;color:var(--t-main)}
@@ -54,7 +54,7 @@ button:focus-visible{outline:3px solid #3a86ff;outline-offset:2px}
 .paper .lead{display:flex;gap:14px;align-items:center;margin-bottom:12px}.paper .lead img{image-rendering:pixelated;height:116px;flex:none;background:#e6dcc0;border:2px solid var(--t-ink)}
 .paper table{width:100%;border-collapse:collapse;margin:0 0 14px;font-size:14px}.paper td{padding:5px 2px;border-top:1px solid #cdbf9c}.paper td:last-child{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
 .sim{font-size:13px;color:var(--t-muted);border:1px dashed var(--t-muted);border-radius:6px;padding:4px 8px;margin-bottom:14px}
-@media(max-width:560px){#title small{display:none}.it{width:auto;height:74px}.it img{max-height:46px;width:auto}.gap{display:none}#items{display:grid;grid-template-columns:repeat(5,1fr)}#tray{left:10px;right:10px;transform:none;max-width:none}.faces{flex-wrap:nowrap}.faces img{height:auto;width:18%}.card{padding:16px}}
+@media(max-width:560px){#title small{display:none}.it{width:auto;height:74px}.it img{max-height:46px;width:auto}.gap{display:none}#items{display:grid;grid-template-columns:repeat(6,1fr);gap:5px}#tray{left:10px;right:10px;transform:none;max-width:none}.faces{flex-wrap:nowrap}.faces img{height:auto;width:18%}.card{padding:16px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
