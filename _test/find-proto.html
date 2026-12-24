@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<base href="../">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>เพื่อนอยู่ไหน? · ตัวอย่างทดลอง</title>
+<link rel="stylesheet" href="tokens.css">
+<style>
+*{box-sizing:border-box}[hidden]{display:none!important}
+html,body{margin:0;height:100%;overflow:hidden;background:#5f9c4c;color:var(--t-ink);font:15px/1.5 var(--t-font);-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:3px solid #3a86ff;outline-offset:2px}
+#cv{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#cv.drag{cursor:grabbing}
+.box{background:var(--t-surface);border:var(--t-bw) solid var(--t-ink);border-radius:var(--t-r);box-shadow:var(--t-shadow)}
+#top{position:fixed;left:10px;right:10px;top:max(10px,env(safe-area-inset-top));display:flex;gap:8px;align-items:center;pointer-events:none}
+#top>*{pointer-events:auto}
+#title{padding:5px 12px;min-height:44px;display:flex;align-items:center;gap:10px;font-weight:700}
+#title small{font-weight:400;color:var(--t-muted)}
+.sp{flex:1;pointer-events:none!important}
+.ib{min-width:44px;height:44px;padding:0 12px;display:flex;align-items:center;justify-content:center;gap:6px;font-weight:700}
+.ib:active,.go:active,.lt:active{transform:translate(2px,2px);box-shadow:var(--t-shadow-press)}
+.ib:disabled{opacity:.5;cursor:default}
+#tray{position:fixed;left:50%;transform:translateX(-50%);bottom:max(10px,env(safe-area-inset-bottom));max-width:calc(100% - 20px);padding:8px 10px}
+#items{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain}
+#items::-webkit-scrollbar{display:none}
+.it{flex:none;width:68px;height:92px;padding:2px;border:2px solid transparent;border-radius:8px;background:var(--t-surface2);display:flex;flex-direction:column;align-items:center;justify-content:flex-end;position:relative;line-height:1.35}
+.it.on{border-color:var(--t-main);background:var(--t-main-soft)}
+.it img{image-rendering:pixelated;display:block;margin:auto}
+.it b{font-size:13px;white-space:nowrap}
+.it.done{background:var(--t-main-soft)}.it.done img{opacity:.45}
+.it.done::after{content:'✓';position:absolute;top:0;right:4px;font-weight:700;font-size:20px;color:var(--t-main)}
+.gap{flex:none;width:2px;background:var(--t-surface2);margin:6px 2px}
+#say{position:fixed;transform:translate(-50%,-100%);padding:4px 12px;pointer-events:none;max-width:240px;text-align:center;font-weight:600;white-space:nowrap}
+#toast{position:fixed;left:50%;top:70px;transform:translateX(-50%);padding:8px 16px;font-weight:700;text-align:center;width:max-content;max-width:calc(100% - 24px);pointer-events:none}
+.ov{position:fixed;inset:0;background:rgba(46,42,54,.55);display:grid;place-items:center;padding:16px;overflow:auto}
+.card{width:min(440px,100%);padding:20px}
+.card h1,.card h2{margin:0 0 6px;line-height:1.35;text-wrap:balance}.card h1{font-size:26px}.card h2{font-size:21px}
+.card p{margin:0 0 12px}.mut{color:var(--t-muted);font-size:14px}
+.how{list-style:none;margin:12px 0 18px;padding:0;display:grid;gap:10px}.how li{display:flex;gap:12px;align-items:center}.how span{font-size:24px;width:34px;text-align:center;flex:none}
+.go{display:block;width:100%;min-height:50px;padding:8px 14px;background:var(--t-main);color:var(--t-main-ink);border:var(--t-bw) solid var(--t-ink);border-radius:var(--t-r);box-shadow:var(--t-shadow);font-weight:700;font-size:17px}
+.go:disabled{background:#a9a3ad;cursor:default}
+.lt{display:block;width:100%;min-height:44px;margin-top:10px;background:none;border:0;text-decoration:underline;text-underline-offset:3px}
+.faces{display:flex;justify-content:center;gap:4px;margin:4px 0 10px;flex-wrap:wrap}.faces img{image-rendering:pixelated;height:84px;align-self:flex-end}
+.nums{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0 16px;text-align:center}.nums div{background:var(--t-surface2);border-radius:8px;padding:8px 4px}.nums b{display:block;font-size:22px;font-variant-numeric:tabular-nums}
+#hide{position:fixed;left:50%;transform:translateX(-50%);bottom:max(10px,env(safe-area-inset-bottom));width:min(520px,calc(100% - 20px));padding:12px 14px}
+#hide .r{display:flex;gap:12px;align-items:center}#hide canvas{flex:none;image-rendering:pixelated;background:var(--t-surface2);border-radius:8px}
+#hide .r>div{flex:1;min-width:0}
+.bar{height:12px;border:2px solid var(--t-ink);border-radius:8px;background:var(--t-surface2);overflow:hidden;margin:5px 0}.bar i{display:block;height:100%;width:0;background:var(--t-main);transition:width .2s}
+#hide .btns{display:flex;gap:8px;margin-top:10px}#hide .btns .go{flex:1}
+.paper{background:#fbf6e8;width:min(500px,100%)}
+.paper .mast{text-align:center;border-bottom:3px double var(--t-ink);padding-bottom:6px;margin-bottom:12px}.paper .mast b{font-size:27px;display:block;line-height:1.3}
+.paper .lead{display:flex;gap:14px;align-items:center;margin-bottom:12px}.paper .lead img{image-rendering:pixelated;height:116px;flex:none;background:#e6dcc0;border:2px solid var(--t-ink)}
+.paper table{width:100%;border-collapse:collapse;margin:0 0 14px;font-size:14px}.paper td{padding:5px 2px;border-top:1px solid #cdbf9c}.paper td:last-child{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
+.sim{font-size:13px;color:var(--t-muted);border:1px dashed var(--t-muted);border-radius:6px;padding:4px 8px;margin-bottom:14px}
+@media(max-width:560px){#title small{display:none}.it{width:auto;height:74px}.it img{max-height:46px;width:auto}.gap{display:none}#items{display:grid;grid-template-columns:repeat(5,1fr)}#tray{left:10px;right:10px;transform:none;max-width:none}.faces{flex-wrap:nowrap}.faces img{height:auto;width:18%}.card{padding:16px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="cv" aria-label="ภาพตลาดนัด ลากเพื่อเลื่อน แตะเพื่อเลือก"></canvas>
+<div id="top" hidden>
+  <div id="title" class="box"><span id="prog"></span><small id="clock"></small></div><span class="sp"></span>
+  <button class="ib box" id="hint" title="ใบ้"></button>
+  <button class="ib box" id="mute" title="เสียง" aria-label="เปิดหรือปิดเสียง"></button>
+</div>
+<div id="tray" class="box" hidden><div id="items"></div></div>
+<div id="hide" class="box" hidden></div>
+<div id="say" class="box" hidden></div>
+<div id="toast" class="box" role="status" hidden></div>
+<div id="modal"></div>
+<script src="solo-games.js"></script><script src="season-art.js"></script><script src="wardrobe.js"></script>
+<script src="_test/find-scene.js"></script>
+<script src="_test/find-proto.js"></script>
+</body>
+</html>
