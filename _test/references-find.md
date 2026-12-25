@@ -1,6 +1,7 @@
 # Lessons for "เพื่อนอยู่ไหน?" (Where's my coworker?) — 24 Dec 2026
 
-Status: prototype `_test/find-proto.html`. Not in the live game, no database.
+Status: in the game since 25 Dec 2026 (`find.html`, `find-host.js`), no shared data yet: coworkers and the paper's searchers are characters.
+Pay: 60 per coworker, 25 per item, 100 for the duck = 1,150 a day, once each. Next idea: real coworkers hide, real results.
 A player sent the idea: Where Is? Find Hidden Objects (Unico Studio, on Poki). Studied by opening its first level in Chrome
 and reading its Poki page. Only the first level's screen was seen; stage 2+, the timed mode and the hint were not played.
 

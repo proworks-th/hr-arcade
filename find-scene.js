@@ -1,4 +1,4 @@
-// "เพื่อนอยู่ไหน?" prototype — scene builder. One market scene per date seed, made only from art the project already has.
+// "เพื่อนอยู่ไหน?" — scene builder. One market scene per date seed, made only from art the project already has.
 // FindScene.load() → FindScene.build(day, me) → { sprites, targets, crowd, ... }. Every target is checked by drawn pixels.
 // Needs PXA_PAL (solo-games.js), DYE (season-art.js), ACC / drawAcc (wardrobe.js). Rules: _test/references-find.md
 'use strict';

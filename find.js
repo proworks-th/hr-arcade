@@ -1,20 +1,25 @@
-// "เพื่อนอยู่ไหน?" prototype — play screen, hiding step, morning paper. Everything stays in this browser (localStorage find_proto);
-// no database. ?day=YYYY-MM-DD another scene · ?fresh=1 forget progress · window.__find for tests. Rules: _test/references-find.md
+// "เพื่อนอยู่ไหน?" — play screen, hiding step, morning paper. Runs in a frame inside HR Arcade (find-host.js gives it coins, the
+// boss key and the date through window.parent.FindHost); progress is localStorage hra_find. Opened alone on localhost it is a test page:
+// ?day=YYYY-MM-DD another scene · ?fresh=1 forget progress · tomorrow can be skipped to. Rules: _test/references-find.md
 'use strict';
 (async () => {
-  const $ = s => document.querySelector(s), F = FindScene, Q = new URLSearchParams(location.search), HINTS = 5, KEY = 'find_proto';
+  const $ = s => document.querySelector(s), F = FindScene, Q = new URLSearchParams(location.search), HINTS = 5, PAY = { friend: 60, item: 25, duck: 100 };
+  const local = /^(localhost|127\.0\.0\.1)$/.test(location.hostname), H = (() => { try { return window.parent !== window && window.parent.FindHost || null; } catch { return null; } })();
+  if (!H && !local) { location.replace('./'); return; }   // the game lives inside HR Arcade
+  const KEY = H ? 'hra_find' : 'find_proto';
+  if (H) { addEventListener('error', e => { if (e.message) H.err(e.message, `find.js:${e.lineno}:${e.colno}`); }); addEventListener('unhandledrejection', e => H.err(e.reason && e.reason.message || e.reason, 'find.js')); if (H.touch) document.body.classList.add('gx'); }
   const cv = $('#cv'), ctx = cv.getContext('2d'), [world, wg] = mk(F.W, F.H), [mid, mg] = mk(8, 8);
   function mk(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')]; }
-  const dayStr = n => new Date(Date.now() + 7 * 36e5 + n * 864e5).toISOString().slice(0, 10), nextDay = d => new Date(Date.parse(d) + 864e5).toISOString().slice(0, 10);
+  const dayStr = n => new Date(Date.now() + 7 * 36e5 + n * 864e5).toISOString().slice(0, 10), nextDay = d => new Date(Date.parse(d) + 864e5).toISOString().slice(0, 10), prevDay = d => new Date(Date.parse(d) - 864e5).toISOString().slice(0, 10);
   const mmss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
-  if (Q.has('fresh')) localStorage.removeItem(KEY);
+  if (!H && Q.has('fresh')) localStorage.removeItem(KEY);
   let save = {}; try { save = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { }
   const put = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { } };
   const reduced = matchMedia('(prefers-reduced-motion:reduce)').matches;
 
   // ---------- sound ----------
   let ac = null;
-  function beep(f, d, type = 'square', v = .035, at = 0) { if (save.mute) return; try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + at; o.type = type; o.frequency.value = f; g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.001, t + d); o.connect(g).connect(ac.destination); o.start(t); o.stop(t + d); } catch { } }
+  function beep(f, d, type = 'square', v = .035, at = 0) { if (H ? H.muted() : save.mute) return; try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + at; o.type = type; o.frequency.value = f; g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.001, t + d); o.connect(g).connect(ac.destination); o.start(t); o.stop(t + d); } catch { } }
   const ding = () => { beep(660, .08); beep(990, .12, 'square', .035, .07); }, fan = () => [523, 659, 784, 1047].forEach((f, i) => beep(f, .16, 'square', .04, i * .09)), blip = () => beep(300, .05, 'triangle', .06);
 
   // ---------- state ----------
@@ -26,11 +31,16 @@
   const left = k => sc.targets.filter((t, i) => (t.kind === 'friend' ? 'f:' + t.name : t.kind) === k && !st.got[i]).length;
   const gotN = () => Object.keys(st.got).length, friendsLeft = () => sc.targets.filter((t, i) => t.kind === 'friend' && !st.got[i]).length;
   // how long each coworker took: the time since the one found before (the first counts from the start), so the five add up to the total
-  const took = () => { let p = 0; return Object.fromEntries(Object.entries(st.at).sort((a, b) => a[1] - b[1]).map(([n, s]) => { const d = s - p; p = s; return [n, d]; })); };
+  const took = (at = st.at) => { let p = 0; return Object.fromEntries(Object.entries(at || {}).sort((a, b) => a[1] - b[1]).map(([n, s]) => { const d = s - p; p = s; return [n, d]; })); };
   const friendSec = () => Math.max(0, ...Object.values(st.at));
   function openDay(d) { day = d; veil = false;   // veil = tomorrow's scene is on screen: never draw what is hidden in it
-    const h = save.hide && save.hide.day === d ? save.hide : null; sc = F.build(d, h); save.days = save.days || {}; const old = save.days[d];
-    st = save.days[d] = old && old.v === 2 && old.me === !!h ? old : { v: 2, me: !!h, got: {}, sec: 0, hints: HINTS, at: {} }; sel = null; ring = null; fx = []; dirty = true; put(); }
+    const h = (save.hides || {})[d] || null; sc = F.build(d, h); save.days = save.days || {}; const old = save.days[d];
+    st = save.days[d] = old && old.v === 2 && old.me === !!h ? old : { v: 2, me: !!h, got: {}, sec: 0, hints: HINTS, at: {} }; sel = null; ring = null; fx = []; dirty = true; settle();
+    for (const o of [save.days, save.hides || {}]) for (const k of Object.keys(o).sort().slice(0, -4)) if (k < d) delete o[k]; put(); }   // the save travels to the cloud: keep it small
+  // coins: every find adds to save.due, paid in small batches so a closed page never loses them and nothing is paid twice
+  const settle = () => { if (!H || !(save.due > 0)) return; const n = save.due; save.due = 0; put(); H.pay(n); };
+  const hidden = () => !!(save.hides || {})[nextDay(day)];   // already hid for tomorrow
+  window.findLeave = () => { settle(); put(); };
 
   // ---------- camera ----------
   const inset = () => { const top = 64, el = mode === 'hide' ? $('#hide') : $('#tray'); return { t: top, b: (el.hidden ? 0 : el.offsetHeight) + 18 }; };
@@ -101,7 +111,7 @@
     if (s.kind === 'friend') return say(s.cx, s.cy - 34, 'เจอเราแล้วนะ!');
     if (s.look) { blip(); say(s.x + F.PW / 2, s.y - 44, F.TALK[s.say]); } }
   const LINES = ['โห เจอได้ไง!', 'ซ่อนดีแล้วนะเนี่ย', 'อย่าบอกหัวหน้านะ', 'ตาไวมาก!', 'ยอมแล้วจ้า'];
-  function found(s, i) { st.got[i] = 1; if (s.kind === 'friend') st.at[s.name] = Math.round(st.sec); put(); ding(); burst(s.cx, s.cy); if (ring && Math.hypot(ring.x - s.cx, ring.y - s.cy) < 60) ring = null;
+  function found(s, i) { st.got[i] = 1; save.due = (save.due || 0) + (PAY[s.kind] || PAY.item); if (s.kind === 'friend') st.at[s.name] = Math.round(st.sec); put(); ding(); burst(s.cx, s.cy); if (ring && Math.hypot(ring.x - s.cx, ring.y - s.cy) < 60) ring = null;
     const k = s.kind === 'friend' ? 'f:' + s.name : s.kind, el = document.querySelector(`.it[data-k="${k}"]`);
     if (s.kind === 'friend') say(s.cx, s.cy - 46, LINES[i % LINES.length]); else if (el && !reduced) { const im = F.itemIm(s.kind), w = im.naturalWidth || im.width, h = im.naturalHeight || im.height, [c, g] = mk(w, h); g.drawImage(im, 0, 0); const r = el.getBoundingClientRect(); fx.push({ t: T(), d: .6, im: c, x: s.cx, y: s.cy, tx: Math.min(innerWidth - 30, Math.max(30, r.left + r.width / 2)), ty: r.top + 30 }); }
     if (!left(k) && sel === k) sel = null; tray(); el && el.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' }); dirty = true;
@@ -115,13 +125,15 @@
   const faces = () => `<div class="faces">${sc.targets.filter(t => t.kind === 'friend').map(t => `<img src="${face(t.look)}" alt="${t.name}">`).join('')}</div>`;
   // the same faces with the time each one took; the slowest is marked
   const facesT = () => { const k = took(), slow = Math.max(...Object.values(k)); return `<div class="faces tm">${sc.targets.filter(t => t.kind === 'friend').map(t => `<div class="${k[t.name] === slow ? 'slow' : ''}"><img src="${face(t.look)}" alt=""><b>${t.name}</b><span>${mmss(k[t.name] || 0)}</span></div>`).join('')}</div><p class="mut" style="text-align:center">เวลาที่ใช้หาแต่ละคน · สีเหลืองคือนานที่สุด</p>`; };
-  function intro() { mode = 'intro'; const again = gotN() > 0; modal(`<h1>เพื่อนอยู่ไหน?</h1><p>เพื่อนร่วมงาน 5 คนแอบไปเดินตลาดนัด หาให้เจอ</p>${faces()}
-    <ul class="how"><li><span>👆</span><div>แตะคนที่แต่งตัวเหมือนในภาพข้างล่างจอ ใต้ชื่อบอกว่าอยู่แถวไหน ระวังคนหน้าคล้าย</div></li><li><span>🔍</span><div>ลากไปดูได้สองฝั่งถนน ใช้ล้อเมาส์หรือสองนิ้วเพื่อซูม</div></li><li><span>🐈‍⬛</span><div>มีของซ่อนอีก ${sc.targets.length - 5} ชิ้น หาต่อได้ถ้าชอบ</div></li></ul>
-    <button class="go">${again ? 'เล่นต่อ' : 'เริ่มหา'}</button><p class="mut" style="margin:12px 0 0;text-align:center">ตัวอย่างทดลอง · เพื่อนในภาพเป็นตัวละครสมมติ</p>`); on('#modal .go', play); }
+  const hideBtn = (cls = 'lt') => hidden() ? '' : `<button class="${cls}" data-hide>ไปเลือกที่ซ่อนพรุ่งนี้</button>`;
+  function intro() { mode = 'intro'; const again = gotN() > 0; if (again && gotN() === sc.targets.length) return endAll(1); modal(`<h1>เพื่อนอยู่ไหน?</h1><p>เพื่อนร่วมงาน 5 คนแอบไปเดินตลาดนัด หาให้เจอ</p>${faces()}
+    <ul class="how"><li><span>👆</span><div>แตะคนที่แต่งตัวเหมือนในภาพข้างล่างจอ ใต้ชื่อบอกว่าอยู่แถวไหน ระวังคนหน้าคล้าย</div></li><li><span>🔍</span><div>ลากไปดูได้สองฝั่งถนน ใช้ล้อเมาส์หรือสองนิ้วเพื่อซูม</div></li><li><span>🐈‍⬛</span><div>มีของซ่อนอีก ${sc.targets.length - 5} ชิ้น หาต่อได้ถ้าชอบ</div></li><li><span>🪙</span><div>เจอเพื่อนได้คนละ ${PAY.friend} · ของชิ้นละ ${PAY.item}</div></li></ul>
+    <button class="go">${again ? 'เล่นต่อ' : 'เริ่มหา'}</button>${friendsLeft() ? '' : hideBtn()}<p class="mut" style="margin:12px 0 0;text-align:center">เพื่อนในภาพเป็นตัวละครสมมติ ไม่ใช่คนในออฟฟิศ</p>`); on('#modal .go', play); on('#modal [data-hide]', hideStep); }
   function play() { mode = 'find'; modal(''); $('#top').hidden = $('#tray').hidden = false; $('#hide').hidden = true; $('#hint').hidden = false; tray(true); clamp(); }
-  function friendsDone() { if (mode !== 'find') return; mode = 'card'; hush(); fan(); modal(`<h2>เจอเพื่อนครบ 5 คนแล้ว!</h2><p>ใช้เวลา <b>${mmss(friendSec())}</b> ทีนี้ถึงตาคุณซ่อนบ้าง เลือกที่ซ่อนในตลาดของพรุ่งนี้</p>${facesT()}<button class="go">ไปเลือกที่ซ่อน</button><button class="lt" data-x>หาของที่เหลืออีก ${sc.targets.length - gotN()} ชิ้นก่อน</button>`);
+  function friendsDone() { if (mode !== 'find') return; mode = 'card'; hush(); fan(); settle(); if (H) { H.done(); H.stat('find_done', 1); H.stat('find_secs', friendSec()); } modal(`<h2>เจอเพื่อนครบ 5 คนแล้ว!</h2><p>ใช้เวลา <b>${mmss(friendSec())}</b> ได้ <b>${PAY.friend * 5} 🪙</b> ทีนี้ถึงตาคุณซ่อนบ้าง เลือกที่ซ่อนในตลาดของพรุ่งนี้</p>${facesT()}<button class="go">ไปเลือกที่ซ่อน</button><button class="lt" data-x>หาของที่เหลืออีก ${sc.targets.length - gotN()} ชิ้นก่อน</button>`);
     on('#modal .go', hideStep); on('#modal [data-x]', play); }
-  function endAll() { if (mode !== 'find') return; mode = 'card'; hush(); fan(); const used = HINTS - st.hints; modal(`<h2>${used ? 'หาครบทุกอย่างแล้ว!' : 'ตาเหยี่ยว! ครบโดยไม่ใช้ใบ้เลย'}</h2>${facesT()}<div class="nums"><div><b>${mmss(st.sec)}</b>เวลารวม</div><div><b>${gotN()}/${sc.targets.length}</b>เจอ</div><div><b>${used}</b>ใบ้ที่ใช้</div></div><button class="go">ไปเลือกที่ซ่อนพรุ่งนี้</button>`); on('#modal .go', hideStep); }
+  function endAll(seen) { if (mode !== 'find' && !seen) return; mode = 'card'; hush(); settle(); if (!seen) { fan(); if (H) H.stat('find_all', 1); } const used = HINTS - st.hints; modal(`<h2>${used ? 'หาครบทุกอย่างแล้ว!' : 'ตาเหยี่ยว! ครบโดยไม่ใช้ใบ้เลย'}</h2>${facesT()}<div class="nums"><div><b>${mmss(st.sec)}</b>เวลารวม</div><div><b>${gotN()}/${sc.targets.length}</b>เจอ</div><div><b>${used}</b>ใบ้ที่ใช้</div></div>${hidden() ? '<p style="text-align:center">ซ่อนตัวไว้แล้ว พรุ่งนี้มีตลาดใหม่และหนังสือพิมพ์รออยู่</p><button class="go" data-home>กลับหมู่บ้าน</button>' : hideBtn('go')}`); on('#modal [data-hide]', hideStep); on('#modal [data-home]', leave); }
+  const leave = () => { settle(); if (H) H.home(); else { openDay(day); intro(); } };
 
   // ---------- hiding ----------
   const LOOKS = [{ who: 'adam', h: 'cap~1', f: '' }, { who: 'amelia', h: 'flower', f: '' }, { who: 'bob', h: 'party', f: '' }, { who: 'alex', h: 'chef', f: '' }, { who: 'amelia', h: 'nurse', f: 'mask' }, { who: 'bob', h: '', f: '' }];
@@ -136,17 +148,19 @@
     on('#hide [data-look]', () => { save.look = ((save.look || 0) + 1) % LOOKS.length; Object.assign(mine, LOOKS[save.look]); put(); recheck(); }); on('#hide [data-dir]', () => { const D = ['down', 'right', 'left']; mine.dir = D[(D.indexOf(mine.dir) + 1) % 3]; recheck(); }); on('#hide [data-ok]', confirmHide); dirty = true; }
   function place(x, y) { mine.x = Math.round(x); mine.y = Math.round(y + 10); recheck(); blip(); }   // the tap is where the body goes, feet a little lower
   function recheck() { if (mine.x != null) { const q = sc.tryMe(mine, mine.x, mine.y); q.why = !q.free ? 'ตรงนี้มีของหรือคนยืนอยู่ ลองขยับนิดเดียว' : q.head < .5 ? 'ต้องเห็นหน้าอย่างน้อยครึ่งหนึ่ง เพื่อนจะได้มีลุ้น' : q.vis < .35 ? 'มิดเกินไป ต้องเห็นตัวบ้าง' : ''; q.ok = !q.why; mine.q = q; } panel(); }
-  function confirmHide() { save.hide = { day: hideDay, name: 'คุณ', who: mine.who, h: mine.h, f: mine.f, dir: mine.dir, x: mine.x, y: mine.y, score: mine.q.score }; put(); fan(); mode = 'card';
-    modal(`<h2>ซ่อนเรียบร้อย!</h2><p>พรุ่งนี้เช้าเพื่อนๆ จะเริ่มตามหาคุณ แล้วหมู่บ้านเดลี่จะบอกว่าใครเจอบ้าง</p><button class="go">ข้ามไปดูหนังสือพิมพ์พรุ่งนี้</button><p class="mut" style="margin:12px 0 0;text-align:center">ในเกมจริงต้องรอถึงเช้า</p>`); on('#modal .go', paper); }
+  function confirmHide() { save.hides = save.hides || {}; save.hides[hideDay] = { day: hideDay, name: 'คุณ', who: mine.who, h: mine.h, f: mine.f, dir: mine.dir, x: mine.x, y: mine.y, score: mine.q.score }; put(); if (H) { H.keep(); H.stat('find_hide', 1); } fan(); mode = 'card'; const more = sc0Left();
+    modal(`<h2>ซ่อนเรียบร้อย!</h2><p>พรุ่งนี้เช้าชาวตลาดจะตามหาคุณ กลับมาอ่านผลในหมู่บ้านเดลี่ แล้วลองหาตัวเองในตลาดใหม่</p>${more ? `<button class="go" data-more>หาของที่เหลืออีก ${more} ชิ้น</button><button class="lt" data-home>กลับหมู่บ้าน</button>` : '<button class="go" data-home>กลับหมู่บ้าน</button>'}${H ? '' : '<button class="lt" data-skip>ทดสอบ: ข้ามไปพรุ่งนี้</button>'}`);
+    on('#modal [data-more]', () => { openDay(day); play(); home(); }); on('#modal [data-home]', leave); on('#modal [data-skip]', () => paper(save.hides[hideDay])); }
+  const sc0Left = () => 36 - gotN();   // the hiding scene has no targets, so count from today's progress
 
-  // ---------- morning paper (pretend coworkers; the real game would use real results) ----------
-  function paper() { const h = save.hide, who = F.FRIENDS.map(f => f.name).slice(0, 6), rows = who.map((n, i) => { const luck = ((Date.parse(h.day) / 864e5 * 7 + i * 37 + h.x) % 100) / 100, sec = Math.round(20 + h.score * 210 + luck * 90); return [n, h.score * .75 + luck * .55 > .78 ? null : sec]; }), ok = rows.filter(r => r[1]).sort((a, b) => a[1] - b[1]), miss = rows.length - ok.length;
-    const head = !ok.length ? 'ไม่มีใครหาคุณเจอ!' : miss >= 3 ? 'คุณหลอกได้เกินครึ่งออฟฟิศ' : miss ? `คุณรอดสายตาไป ${miss} คน` : 'โดนเจอครบทุกคน!', slow = Object.entries(took()).sort((a, b) => b[1] - a[1])[0];
-    mode = 'card'; modal(`<!--paper--><div class="mast"><b>หมู่บ้านเดลี่</b><span class="mut">ฉบับเช้า ${new Date(h.day).toLocaleDateString('th-TH', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })}</span></div>
-      <div class="lead"><img src="${face(h)}" alt="ตัวละครของคุณ"><div><h2>${head}</h2><p style="margin:0">${ok.length ? `${ok[0][0]}เจอเป็นคนแรกใน ${mmss(ok[0][1])} นาที` : 'ทั้งออฟฟิศเดินผ่านไปผ่านมาโดยไม่รู้ตัว'}</p></div></div>
+  // ---------- morning paper (the searchers are market characters; the result comes from how well you hid, and the page says so) ----------
+  function paper(h) { const who = F.FRIENDS.map(f => f.name).slice(0, 6), rows = who.map((n, i) => { const luck = ((Date.parse(h.day) / 864e5 * 7 + i * 37 + h.x) % 100) / 100, sec = Math.round(20 + h.score * 210 + luck * 90); return [n, h.score * .75 + luck * .55 > .78 ? null : sec]; }), ok = rows.filter(r => r[1]).sort((a, b) => a[1] - b[1]), miss = rows.length - ok.length;
+    const head = !ok.length ? 'ไม่มีใครหาคุณเจอ!' : miss >= 3 ? 'คุณหลอกได้เกินครึ่งตลาด' : miss ? `คุณรอดสายตาไป ${miss} คน` : 'โดนเจอครบทุกคน!', slow = Object.entries(took((save.days[prevDay(h.day)] || {}).at)).sort((a, b) => b[1] - a[1])[0];
+    mode = 'card'; h.read = 1; put(); modal(`<!--paper--><div class="mast"><b>หมู่บ้านเดลี่</b><span class="mut">ฉบับเช้า ${new Date(h.day).toLocaleDateString('th-TH', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })}</span></div>
+      <div class="lead"><img src="${face(h)}" alt="ตัวละครของคุณ"><div><h2>${head}</h2><p style="margin:0">${ok.length ? `${ok[0][0]}เจอเป็นคนแรกใน ${mmss(ok[0][1])} นาที` : 'ทั้งตลาดเดินผ่านไปผ่านมาโดยไม่รู้ตัว'}</p></div></div>
       <table>${ok.slice(0, 3).map(r => `<tr><td>${r[0]}</td><td>${mmss(r[1])}</td></tr>`).join('')}<tr><td>หาไม่เจอ</td><td>${miss} คน</td></tr>${slow ? `<tr><td>คนที่คุณใช้เวลาหานานที่สุดเมื่อวาน</td><td>${slow[0]} ${mmss(slow[1])}</td></tr>` : ''}</table>
-      <div class="sim">ผลของเพื่อนๆ เป็นการจำลองจากที่ซ่อนของคุณ เกมจริงจะใช้ผลจริง</div><button class="go">เล่นตลาดวันใหม่</button>`);
-    on('#modal .go', () => { openDay(h.day); $('#hide').hidden = true; play(); home(); toast('คุณก็อยู่ในภาพนี้ด้วย ลองหาตัวเองดู'); }); }
+      <div class="sim">คนที่ตามหาเป็นตัวละครในเกม ไม่ใช่คนจริง ผลคิดจากที่ซ่อนของคุณ</div><button class="go">ไปตลาดวันนี้</button>`);
+    on('#modal .go', () => { if (!H) openDay(h.day); $('#hide').hidden = true; intro(); home(); if (h.day === day) toast('คุณก็อยู่ในภาพนี้ด้วย ลองหาตัวเองดู', 4000); }); }
 
   // ---------- pointer: drag, pinch, wheel, tap, arrow keys ----------
   const P = new Map(); let moved = 0, pinch = 0;
@@ -157,18 +171,20 @@
   const up = e => { if (!P.has(e.pointerId)) return; P.delete(e.pointerId); cv.classList.remove('drag'); if (e.type === 'pointerup' && !P.size && moved <= 7) tap(e.clientX, e.clientY); };
   cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up); cv.addEventListener('contextmenu', e => e.preventDefault());
   cv.addEventListener('wheel', e => { e.preventDefault(); hush(); zoomAt(e.clientX, e.clientY, Math.exp(-Math.max(-120, Math.min(120, e.deltaY)) * .0016)); }, { passive: false });
-  addEventListener('keydown', e => { const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (d && (mode === 'find' || mode === 'hide')) { e.preventDefault(); cam.x += d[0] * 40; cam.y += d[1] * 40; hush(); clamp(); } });
+  addEventListener('keydown', e => { if (H && (e.key === 'Escape' || e.key === '`')) { e.preventDefault(); return H.boss(); } const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (d && (mode === 'find' || mode === 'hide')) { e.preventDefault(); cam.x += d[0] * 40; cam.y += d[1] * 40; hush(); clamp(); } });
   addEventListener('resize', resize); addEventListener('pagehide', put);
-  on('#hint', hint); const muteUI = () => { $('#mute').textContent = save.mute ? '🔇' : '🔊'; }; on('#mute', () => { save.mute = !save.mute; put(); muteUI(); blip(); }); muteUI();
+  on('#hint', hint); const muteUI = () => { $('#mute').textContent = (H ? H.muted() : save.mute) ? '🔇' : '🔊'; }; on('#mute', () => { if (H) H.mute(); else { save.mute = !save.mute; put(); } muteUI(); blip(); }); muteUI();
 
   // ---------- loop: the clock only runs while you are searching and the page is visible ----------
   let last = performance.now(), sv = 0;
-  function step(now) { const dt = Math.min(.1, (now - last) / 1000); last = now; if (mode === 'find' && !document.hidden) { st.sec += dt; $('#clock').textContent = mmss(st.sec); if ((sv += dt) > 5) { sv = 0; put(); } }
+  function step(now) { const dt = Math.min(.1, (now - last) / 1000); last = now; if (mode === 'find' && !document.hidden && !(H && H.paused())) { st.sec += dt; $('#clock').textContent = mmss(st.sec); if ((sv += dt) > 5) { sv = 0; put(); settle(); } }
     if (goal) { const k = reduced ? 1 : 1 - Math.exp(-dt * 7); cam.x += (goal.x - cam.x) * k; cam.y += (goal.y - cam.y) * k; cam.s += (goal.s - cam.s) * k; if (Math.hypot(goal.x - cam.x, goal.y - cam.y) < .5) goal = null; const g = goal; clamp(); goal = g; }
     paint(T()); }
-  try { await Promise.all([F.load(), document.fonts.load('700 14px "IBM Plex Sans Thai"', 'กA')]); openDay(Q.get('day') || dayStr(0)); }
-  catch (e) { console.error(e); modal('<h2>เปิดฉากไม่สำเร็จ</h2><p>ลองโหลดหน้าใหม่อีกครั้ง</p>'); return; }
-  resize(); home(); intro();
+  try { await Promise.all([F.load(), document.fonts.load('700 14px "IBM Plex Sans Thai"', 'กA')]); openDay(H ? H.day() : Q.get('day') || dayStr(0)); }
+  catch (e) { console.error(e); if (H) H.err(e.message, 'find.js'); modal('<h2>เปิดฉากไม่สำเร็จ</h2><p>ลองโหลดหน้าใหม่อีกครั้ง</p>'); return; }
+  resize(); home();
+  const waiting = Object.values(save.hides || {}).filter(h => h.day <= day && !h.read).sort((a, b) => a.day < b.day ? 1 : -1);
+  if (waiting.length) { waiting.forEach(h => { h.read = 1; }); paper(waiting[0]); } else intro();
   const loop = n => { step(n); requestAnimationFrame(loop); }; requestAnimationFrame(loop);
-  window.__find = { get sc() { return sc; }, get st() { return st; }, get mode() { return mode; }, get mine() { return mine; }, cam, toS, tap, home, step, get camera() { return cam; }, look(x, y, s) { goal = null; Object.assign(cam, { x, y, s }); clamp(); dirty = true; step(performance.now()); } };
+  if (!H || H.test) window.__find = { get sc() { return sc; }, get st() { return st; }, get mode() { return mode; }, get mine() { return mine; }, cam, toS, tap, home, step, get camera() { return cam; }, look(x, y, s) { goal = null; Object.assign(cam, { x, y, s }); clamp(); dirty = true; step(performance.now()); } };
 })();

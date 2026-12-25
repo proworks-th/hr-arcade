@@ -2,10 +2,9 @@
 <html lang="th">
 <head>
 <meta charset="utf-8">
-<base href="../">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
-<title>เพื่อนอยู่ไหน? · ตัวอย่างทดลอง</title>
-<link rel="stylesheet" href="tokens.css">
+<title>เพื่อนอยู่ไหน?</title>
+<link rel="stylesheet" href="tokens.css?v=1">
 <style>
 *{box-sizing:border-box}[hidden]{display:none!important}
 html,body{margin:0;height:100%;overflow:hidden;background:#5f9c4c;color:var(--t-ink);font:15px/1.5 var(--t-font);-webkit-tap-highlight-color:transparent}
@@ -13,6 +12,7 @@ button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
 button:focus-visible{outline:3px solid #3a86ff;outline-offset:2px}
 #cv{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 #cv.drag{cursor:grabbing}
+body.gx #top{left:62px}
 .box{background:var(--t-surface);border:var(--t-bw) solid var(--t-ink);border-radius:var(--t-r);box-shadow:var(--t-shadow)}
 #top{position:fixed;left:10px;right:10px;top:max(10px,env(safe-area-inset-top));display:flex;gap:8px;align-items:center;pointer-events:none}
 #top>*{pointer-events:auto}
@@ -55,6 +55,7 @@ button:focus-visible{outline:3px solid #3a86ff;outline-offset:2px}
 .paper .lead{display:flex;gap:14px;align-items:center;margin-bottom:12px}.paper .lead img{image-rendering:pixelated;height:116px;flex:none;background:#e6dcc0;border:2px solid var(--t-ink)}
 .paper table{width:100%;border-collapse:collapse;margin:0 0 14px;font-size:14px}.paper td{padding:5px 2px;border-top:1px solid #cdbf9c}.paper td:last-child{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
 .sim{font-size:13px;color:var(--t-muted);border:1px dashed var(--t-muted);border-radius:6px;padding:4px 8px;margin-bottom:14px}
+@media(max-width:1000px){#items{display:grid;grid-template-columns:repeat(6,1fr)}.gap{display:none}}
 @media(max-width:560px){#title{gap:6px;padding:5px 10px}.it{width:auto;min-height:74px}.it img{max-height:46px;width:auto}.gap{display:none}#items{display:grid;grid-template-columns:repeat(6,1fr);gap:5px}#tray{left:10px;right:10px;transform:none;max-width:none}.faces{flex-wrap:nowrap}.faces img{height:auto;width:18%}.faces.tm img{width:auto;max-width:90%}.card{padding:16px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -71,8 +72,8 @@ button:focus-visible{outline:3px solid #3a86ff;outline-offset:2px}
 <div id="say" class="box" hidden></div>
 <div id="toast" class="box" role="status" hidden></div>
 <div id="modal"></div>
-<script src="solo-games.js"></script><script src="season-art.js"></script><script src="wardrobe.js"></script>
-<script src="_test/find-scene.js"></script>
-<script src="_test/find-proto.js"></script>
+<script src="solo-games.js?v=23"></script><script src="season-art.js?v=5"></script><script src="wardrobe.js?v=11"></script>
+<script src="find-scene.js?v=1"></script>
+<script src="find.js?v=1"></script>
 </body>
 </html>

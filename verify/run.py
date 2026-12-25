@@ -1096,7 +1096,122 @@ def prank(page, base, shot):
     page.wait_for_selector('.pk-case.hot', timeout=3000)
 
 
-SCREENS = {'office': office, 'prank': prank, 'farm': farm, 'hub': hub, 'news': news, 'welcome': welcome, 'tower': tower, 'village': village, 'forest': forest, 'spot': solo('spot'), 'run': solo('run'), 'whack': solo('whack'), 'stack': solo('stack', 600),
+FIND_ALL = """(only) => { const F = __find, sc = F.sc, W = FindScene.W, H = FindScene.H, cnt = new Map(), bad = [];
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const q = sc.at(x, y); if (q && q.want) { const a = cnt.get(q) || []; a.push([x, y]); cnt.set(q, a); } }
+  sc.targets.forEach((t, i) => { if (F.st.got[i] || (only && t.kind !== only)) return; const a = cnt.get(t), p = a[a.length >> 1]; F.look(p[0], p[1], 2.2); const s = F.toS(...p);
+    if (document.elementFromPoint(...s)?.id !== 'cv') bad.push(i + ' covered'); F.tap(...s); if (!F.st.got[i]) bad.push(i); }); return bad; }"""
+
+
+def find(page, base, shot):
+    """เพื่อนอยู่ไหน?: village button, find everything once for coins, hide, come back, tomorrow's paper, boss key from inside the frame."""
+    def frame():
+        page.wait_for_selector('.game-find iframe', timeout=5000)
+        for _ in range(100):
+            f = next((f for f in page.frames if '/find.html' in f.url), None)
+            try:
+                if f and f.evaluate('!!window.__find'):
+                    return f
+            except Exception:
+                pass
+            page.wait_for_timeout(100)
+        raise AssertionError('find.html did not start')
+
+    def fits(f, label):
+        bad = f.evaluate("""() => { const o = [], vis = e => e.getBoundingClientRect().width > 0; if (document.documentElement.scrollWidth > innerWidth) o.push('sideways');
+          document.querySelectorAll('button').forEach(b => { if (!vis(b)) return; const r = b.getBoundingClientRect(); if (r.left < 0 || r.right > innerWidth + 1 || r.height < 43.5 || r.width < 43.5) o.push([b.id || b.className, r.width | 0, r.height | 0]); if (b.scrollWidth > b.clientWidth + 1) o.push('cut: ' + b.textContent); }); return o; }""")
+        if bad:
+            raise AssertionError(f'{label} layout: ' + json.dumps(bad[:5], ensure_ascii=False))
+
+    page.goto(base + '/index.html?test=1')
+    page.wait_for_function("window.__app && typeof Find !== 'undefined'", timeout=5000)
+    page.evaluate("() => { store.set('name', 'ทดสอบ'); store.set('news', NEWS[0].id); }")
+    page.reload()
+    page.wait_for_selector('.vm-fd.on', timeout=8000)
+    page.evaluate("() => document.querySelectorAll('body>.overlay').forEach(o => o.remove())")
+    if not page.evaluate("() => { const b = document.querySelector('.vm-fd'), r = b.getBoundingClientRect(), t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return r.height >= 44 && r.left >= 0 && r.bottom <= innerHeight && b.contains(t); }"):
+        raise AssertionError('village find button is hidden or covered')
+    shot('find-entry')
+    page.click('.vm-fd')
+    f = frame()
+    fits(f, 'intro')
+    shot('find-intro')
+    f.click('#modal .go')
+    page.wait_for_timeout(400)
+    fits(f, 'play')
+    ex = page.evaluate("() => { const e = document.querySelector('#gmExit').getBoundingClientRect(), d = document.querySelector('.game-find iframe').getBoundingClientRect(); return e.width ? e.right - d.left : 0; }")
+    if ex and f.evaluate("document.querySelector('#title').getBoundingClientRect().left") < ex:
+        raise AssertionError('exit button covers the counter')
+    shot('find-play')
+    # coins: 5 x 60, paid once
+    econ = "() => Prog.get().coins + 0"
+    c0 = page.evaluate("() => { window.__paid = []; const g = Prog.give; Prog.give = (n, x, s) => { if (s === 'find') __paid.push(n); return g(n, x, s); }; return Prog.get().coins; }")
+    bad = f.evaluate(FIND_ALL, 'friend')
+    if bad:
+        raise AssertionError(f'friends not tappable: {bad}')
+    f.wait_for_selector('#modal .tm', timeout=4000)
+    if page.evaluate("__paid.reduce((a, b) => a + b, 0)") != 300 or page.evaluate(econ) < c0 + 300:
+        raise AssertionError('friends pay: ' + str(page.evaluate('__paid')))
+    fits(f, 'friends')
+    shot('find-friends')
+    # boss key pressed while the game has the keyboard
+    f.focus('#modal .go')
+    page.keyboard.press('Escape')
+    if page.evaluate("document.querySelector('#boss').hidden"):
+        raise AssertionError('boss key does not work inside the game')
+    page.keyboard.press('Escape')
+    if not page.evaluate("document.querySelector('#boss').hidden"):
+        raise AssertionError('boss key does not close again')
+    # hide for tomorrow, then carry on with today
+    f.click('#modal .go')
+    page.wait_for_timeout(300)
+    ok = f.evaluate("() => { for (let k = 0; k < 400; k++) { __find.look(1200, 300, 2); __find.tap(...__find.toS(900 + (k * 37) % 700, 130 + (k * 53) % 440)); if (__find.mine.q.ok) return true; } return false; }")
+    if not ok:
+        raise AssertionError('no hiding spot found')
+    fits(f, 'hide')
+    shot('find-hide')
+    f.click('#hide [data-ok]')
+    if f.locator('[data-skip]').count():
+        raise AssertionError('players can skip to tomorrow')
+    f.click('#modal [data-more]')
+    page.wait_for_timeout(200)
+    if f.evaluate("Object.keys(__find.st.got).length") != 5:
+        raise AssertionError('progress lost after hiding')
+    bad = f.evaluate(FIND_ALL, '')
+    if bad:
+        raise AssertionError(f'items not tappable: {bad}')
+    f.wait_for_selector('#modal .nums', timeout=4000)
+    fits(f, 'all')
+    shot('find-all')
+    f.click('#modal [data-home]')
+    page.wait_for_selector('.vm-fd', timeout=5000)
+    paid = page.evaluate("__paid.reduce((a, b) => a + b, 0)")
+    if paid != 1150:
+        raise AssertionError(f'a full day pays {paid}, not 1150')
+    # same day again: nothing left to earn
+    page.evaluate("() => Find.go()")
+    f = frame()
+    f.wait_for_selector('#modal .nums', timeout=3000)
+    f.click('#modal [data-home]')
+    if page.evaluate("__paid.reduce((a, b) => a + b, 0)") != 1150:
+        raise AssertionError('reopening paid again')
+    # three days later (a weekend): the paper still comes, once
+    page.evaluate("() => { const D = Date.now; Date.now = () => D() + 3 * 864e5; Find.go(); }")
+    f = frame()
+    f.wait_for_selector('.paper', timeout=3000)
+    fits(f, 'paper')
+    if 'ตัวละครในเกม' not in f.inner_text('.paper'):
+        raise AssertionError('the paper must say the searchers are characters')
+    shot('find-paper')
+    f.click('#modal .go')
+    if f.evaluate("Object.keys(__find.st.got).length") or 'เริ่มหา' not in f.inner_text('#modal .go'):
+        raise AssertionError('new day did not start fresh')
+    page.evaluate("() => { goHome(); Find.go(); }")
+    f = frame()
+    if f.locator('.paper').count():
+        raise AssertionError('paper shown twice')
+
+
+SCREENS = {'office': office, 'prank': prank, 'find': find, 'farm': farm, 'hub': hub, 'news': news, 'welcome': welcome, 'tower': tower, 'village': village, 'forest': forest, 'spot': solo('spot'), 'run': solo('run'), 'whack': solo('whack'), 'stack': solo('stack', 600),
            'tetris': solo('tetris'), 'stamp': solo('stamp'), 'barista': solo('barista', 2500), 'toss': solo('toss'), 'slack': solo('slack', 2000), 'conga': solo('conga', 2000), 'prism': solo('prism'), 'desk': solo('desk'), 'dungeon': dungeon, 'dungeon-leave': dungeon_leave,
            'party': party2d}
 
