@@ -779,6 +779,7 @@ html.touch body.playing #stage>.game{flex:1;min-height:0}
 html.touch body.playing #stage .hud{flex-wrap:nowrap;gap:2px 8px;min-width:0;overflow:hidden}
 html.touch body.playing #stage .hud>*{flex:0 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 html.touch body.playing #stage .hud>.timer{flex:1 1 40px}
+.game-find{position:fixed!important;left:0;right:0;bottom:0;z-index:15;max-width:none!important;width:auto!important;margin:0!important;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)!important;background:#5f9c4c}.game-find>iframe{display:block;width:100%;height:100%;border:0}
 #gmExit{display:none}
 html.touch body.playing #gmExit{display:flex;position:fixed;z-index:45;left:calc(4px + env(safe-area-inset-left));top:calc(4px + env(safe-area-inset-top));width:48px;height:48px;
   align-items:center;justify-content:center;padding:0;border-radius:12px;font-size:15px;font-weight:700}
@@ -839,16 +840,17 @@ html.touch #hub .vil-bar{flex-wrap:wrap;white-space:normal;overflow:visible}html
 <script src="wardrobe.js?v=11"></script>
 <script src="festival.js?v=3"></script>
 <script src="prank.js?v=2"></script>
+<script src="find-host.js?v=1"></script>
 <script src="gacha.js?v=4"></script>
 <script src="hubroom.js?v=12"></script>
 <script src="tower.js?v=12"></script>
 <script src="village-world.js?v=47"></script>
 <script src="icons.js?v=2"></script>
 <script src="forest.js?v=11"></script>
-<script src="village.js?v=68"></script>
+<script src="village.js?v=69"></script>
 <script src="farm.js?v=15"></script>
 <script src="cloud.js?v=12"></script>
-<script src="news.js?v=32"></script>
+<script src="news.js?v=33"></script>
 <script>
 'use strict';
 /* ---------- utils ---------- */
@@ -1904,6 +1906,7 @@ const GAMES=[
   {id:'conga',title:'ขบวนไปกินข้าว',emoji:'🍱',img:'assets/mi/adam_down.png',color:'#e0f4d6',desc:'เก็บเพื่อนต่อแถว พาออกประตูไปโรงอาหาร',time:'2–4 นาที',mount:congaGame},
   {id:'office',title:'ออฟฟิศของฉัน',emoji:'🏠',online:true,mount:officeMount},
   {id:'prank',title:'นักสืบประจำห้อง',emoji:'🕵️',online:true,mount:prankMount},
+  {id:'find',title:'เพื่อนอยู่ไหน?',emoji:'🔍',online:true,mount:findMount},
   {id:'farm',title:'ฟาร์มดาดฟ้า',emoji:'🌱',online:true,mount:farmMount},
   {id:'prism',title:'โรงหลอมปริซึม',emoji:'💎',img:'assets/mi/globe_blue.png',color:'#e3dcff',noFeat:true,again:'▶ ด่านต่อไป',unit:'แต้ม',desc:'พัซเซิลช่องหกเหลี่ยม ย้ายพลังสีไปช่องข้างๆ รวมให้ครบ 4 ชั้นเพื่อชาร์จคริสตัล ไม่จับเวลา คิดได้เต็มที่',time:'1–5 นาที/ด่าน',mount:prismGame},
   {id:'dungeon',title:'ดันเจี้ยนใต้ตึก',emoji:'⚔️',img:'assets/dungeon-card.png',color:'#e8d9ff',noFeat:true,unit:'ชั้นลึกสุด',again:'⚔️ ลงอีกรอบ',desc:'ดันเจี้ยนประจำวัน แผนที่ใหม่ทุกวัน อาวุธโจมตีเอง คุณแค่เดินกับหลบ เก็บอัญมณีเลเวลอัป ปราบบอสทุก 5 ชั้น',time:'5–15 นาที',mount:(root,api)=>Dungeon.mount(root,api)},
@@ -1953,6 +1956,7 @@ function renderHub(){
         <button class="gacha-btn${Gacha.freeToday()?' free':''}" id="gachaBtn" type="button" aria-label="กาชา">🎰<span class="bl">กาชา</span></button>
         <button id="officeBtn" type="button" aria-label="ห้องฉัน">🏠<span class="bl">ห้องฉัน</span></button>
         <button class="prank-btn${Prank.dot()?' dot':''}" id="prankBtn" type="button" aria-label="นักสืบ">🕵️<span class="bl">นักสืบ</span></button>
+        <button class="${Find.paper()?'dot':''}" id="findBtn" type="button" aria-label="หาเพื่อน">🔍<span class="bl">หาเพื่อน</span></button>
         <button class="farm-btn" id="farmBtn" type="button" aria-label="ฟาร์ม">🌱<span class="bl">ฟาร์ม</span><i class="farm-n" data-k="farmN" hidden></i></button>
         <button class="cloud-btn${Cloud.nudge()?' dot':''}" id="cloudBtn" type="button" aria-label="เซฟ" title="${Cloud.title()}">☁️<span class="bl">เซฟ</span></button>
       </nav>
@@ -1993,7 +1997,7 @@ function renderHub(){
   HubRoom.mount(hub.querySelector('[data-k=room]'));HubRoom.renderOffice();Village.mount(hub.querySelector('[data-k=village]'));Tower.mount(hub.querySelector('[data-k=tower]'));
   hub.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{Tower.setView(b.dataset.view);Stats.open(b.dataset.view);});
   if(typeof Profile!=='undefined')Profile.paintMe();
-  $('#officeBtn').onclick=()=>startGame('office');$('#prankBtn').onclick=()=>Prank.go();
+  $('#officeBtn').onclick=()=>startGame('office');$('#prankBtn').onclick=()=>Prank.go();$('#findBtn').onclick=Find.go;
   $('#farmBtn').onclick=()=>startGame('farm');farmBadge();
   $('#gachaBtn').onclick=()=>Gacha.open();
   $('#cloudBtn').onclick=()=>Cloud.open();

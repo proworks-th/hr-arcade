@@ -27,6 +27,7 @@ CI (`.github/workflows/verify.yml`) runs the same thing on every PR and uploads 
 | `office` `farm` `tower` `village` | open, walk through the screen's own rules (basket, market, build path, pet, deliveries, moving, community farm) |
 | `welcome` | first visit → village under the new name; error reports (errlog.js): once each, no nickname, noise ignored, shown on stats.html |
 | `prank` | fair villager pranks (24 seeds), solve a case, prank a coworker, get pranked, the morning paper |
+| `find` | village button, find all 36 (pays 1,150 once), hide, reopen, the paper days later, boss key from inside the frame |
 | `party` | 2D party join screen, join, lobby canvas must not be blank |
 | `party3d` | 3D room: models load, join dialog, join, WebGL canvas must not be blank |
 

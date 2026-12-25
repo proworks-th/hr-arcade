@@ -473,15 +473,15 @@ const Village = (() => {
     const nm = (typeof myName === 'function' && myName()) || 'คุณ', tt = Sk.title() || Prog.title(p.lv || 1), need = typeof needXP === 'function' ? needXP(p.lv || 1) : 0, pf = need ? Math.min(1, (p.xp || 0) / need) : 0;
     const inf = W && W.info ? W.info() : {}, full = !!(document.fullscreenElement || document.webkitFullscreenElement), fsOK = !!(document.fullscreenEnabled || document.webkitFullscreenEnabled), mL = myLot(), open = goalsOpen(), gr = goalRows();
     // 🕵️ ใครแอบเข้าห้องฉัน?: a labelled button of its own (the icon in the top menu was not found, 22 Dec 2026)
-    const pkW = typeof Prank !== 'undefined' && Prank.waiting(), pk = typeof Prank === 'undefined' ? '' : `<button class="vm-pk${pkW ? ' on' : ''}" type="button" data-a="prank"><span aria-hidden="true">🕵️</span><span><b>${Prank.dot() ? 'มีคนแอบเข้าห้องคุณ!' : 'ใครแอบเข้าห้อง?'}</b><small>${pkW ? 'แตะเพื่อไขคดี' : Prank.madeToday() ? 'อ่านหนังสือพิมพ์' : 'ไปแกล้งห้องเพื่อน'}</small></span></button>`;
+    const pkW = typeof Prank !== 'undefined' && Prank.waiting(), pk = typeof Prank === 'undefined' ? '' : `<button class="vm-pk${pkW ? ' on' : ''}" type="button" data-a="prank"><span aria-hidden="true">🕵️</span><span><b>${Prank.dot() ? 'มีคนแอบเข้าห้องคุณ!' : 'ใครแอบเข้าห้อง?'}</b><small>${pkW ? 'แตะเพื่อไขคดี' : Prank.madeToday() ? 'อ่านหนังสือพิมพ์' : 'ไปแกล้งห้องเพื่อน'}</small></span></button>`, fd = typeof Find === 'undefined' ? '' : Find.button();
     const left = gr.filter(h => !h.includes(' ok"')).length;
-    const sig = [pt && petFed(pt), nm, tt, p.lv, Math.round(pf * 1000), id, x.lv, Math.round(x.frac * 1000), g, p.coins | 0, inf.kind, inf.where, inf.tm, full, !!mL, open, pt && pt.coat, gr.join(''), pk].join('|'); if (sig === mmoSig) return; mmoSig = sig;
+    const sig = [pt && petFed(pt), nm, tt, p.lv, Math.round(pf * 1000), id, x.lv, Math.round(x.frac * 1000), g, p.coins | 0, inf.kind, inf.where, inf.tm, full, !!mL, open, pt && pt.coat, gr.join(''), pk, fd].join('|'); if (sig === mmoSig) return; mmoSig = sig;
     mmoEl.innerHTML = `<div class="vm-col"><button class="vm-card" type="button" data-mmo="sk" aria-label="เปิดโปรไฟล์ · ความชำนาญ"><span class="vm-n"><b>${escH(nm)}</b><i>${escH(tt)}</i></span>
       <span class="vm-l"><span class="vm-k">Lv ${p.lv || 1}</span><span class="vm-bar"><i style="width:${pf * 100}%"></i></span><small>${(pf * 100).toFixed(1)}%</small></span>
       <span class="vm-l"><span class="vm-k">${d[3]} Lv ${x.lv}</span><span class="vm-bar sk"><i style="width:${(x.hi ? x.frac : 1) * 100}%"></i></span><small>${x.hi ? (x.frac * 100).toFixed(1) + '%' : 'MAX'}</small></span>
       <span class="vm-r"><span>🪙 ${fmtN(p.coins | 0)}</span>${inf.kind != null ? `<span title="น้ำใจ">💗 ${fmtN(inf.kind)}</span>` : ''}<span title="อิฐ">🧱 ${fmtN(Prog.bricks().n)}</span></span>
       ${inf.where ? `<span class="vm-p">${escH(inf.where)}${inf.tm ? ` · ${escH(inf.tm)}` : ''}</span>` : ''}</button>
-      ${pk}
+      ${pk}${fd}
       <div class="vm-goals${open ? ' open' : ''}"><button class="vm-gh" type="button" data-a="goals" aria-expanded="${open}">🎯 เป้าวันนี้ <b>${left ? `เหลือ ${left}` : 'ครบ ✓'}</b><span>${open ? '▴' : '▾'}</span></button>${open ? gr.join('') : ''}</div></div>
       <div class="vm-btns"><button class="vm-star${g ? ' glow' : ''}" type="button" data-mmo="sk" aria-label="ความชำนาญ${g ? ' · มีของปลดล็อกใหม่' : ''}" title="ความชำนาญ (K)">⭐</button>
       <button class="vm-b" type="button" data-a="bag" title="กระเป๋า (B)" aria-label="กระเป๋า">🎒</button>
@@ -492,7 +492,7 @@ const Village = (() => {
   // the hub's profile bar is hidden while the village is open (the status card has the same facts); its shortcut buttons
   // are mirrored here, top-right on PC, behind one button on phones. Clicks go to the real buttons, so nothing else changes.
   function renderNav() {
-    if (!navEl) return; const hub = document.getElementById('hub'), src = [...document.querySelectorAll('#hub .me-nav > button')].filter(b => !b.hidden),
+    if (!navEl) return; const hub = document.getElementById('hub'), src = [...document.querySelectorAll('#hub .me-nav > button')].filter(b => !b.hidden && b.id !== 'findBtn'),   // เพื่อนอยู่ไหน? has its own labelled button on the left
       hd = ['rankBtn', 'newsBtn', 'helpBtn', 'muteBtn', 'setBtn', 'bossBtn'].map(id => document.getElementById(id)).filter(b => b && !b.hidden);   // the page header is hidden in the village
     hub?.classList.toggle('vil-named', !!((typeof myName === 'function' && myName()) || document.getElementById('nameIn')?.value));
     const tw = document.querySelector('#hub .room-h [data-view=tower]'), dot = src.some(b => /\b(dot|free)\b/.test(b.className) || b.querySelector('i:not([hidden])'));
@@ -514,7 +514,7 @@ const Village = (() => {
   function hudAct(e) {
     const a = e.target.closest('[data-a]'); if (!a) return false; const k = a.dataset.a;
     if (k === 'loy') act(loyOn() ? LOYC : CLEANC); else if (k === 'play') act({ alist: 1 }); else if (k === 'home') { const L = myLot(); if (L) act(L); }
-    else if (k === 'pet') act('pet'); else if (k === 'bag') { if (W && W.bag) W.bag(); } else if (k === 'board') act('board'); else if (k === 'full') setFull(); else if (k === 'skfarm') goSkill('farm'); else if (k === 'prank') Prank.go();
+    else if (k === 'pet') act('pet'); else if (k === 'bag') { if (W && W.bag) W.bag(); } else if (k === 'board') act('board'); else if (k === 'full') setFull(); else if (k === 'skfarm') goSkill('farm'); else if (k === 'prank') Prank.go(); else if (k === 'find') Find.go();
     else if (k === 'goals') { goalOpen = !goalsOpen(); try { localStorage.setItem('hra_vgoal', goalOpen ? '1' : '0'); } catch (_) {} mmoSig = ''; renderMMO(); }
     else return false; return true;
   }

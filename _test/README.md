@@ -35,6 +35,9 @@ Art rule: CC0 or written permission only. Decided 9 Nov: bricks from games only;
 - `skills-proto.html` + `skills.js` - life skills prototype (tiers, daily cap, titles, combat perks)
 - Tests: `node _test/dungeon/test-gen.js` · `python _test/dungeon/test-play.py`
 
+## เพื่อนอยู่ไหน? (24 Dec 2026)
+- `เพื่อนอยู่ไหน?` moved into the game on 25 Dec 2026: `find.html` + `find.js` + `find-scene.js`, opened by `find-host.js`. Test page: `/find.html?day=YYYY-MM-DD&fresh=1` on localhost. Lessons: `references-find.md`
+
 ## Other mockups
 `mockup-*.html`, `wireframe-office.html`, `wireframes.html`, `mock-*.js` (offline mocks for the mockups)
 
