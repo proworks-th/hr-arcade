@@ -30,5 +30,8 @@ Market doubled the same day at the owner's request (1664×592, second district a
 5 coworkers + 6 kinds × 5 + 1 secret = 36. Five hints. Finding the 5 coworkers already opens the hiding step (short visit);
 all 36 is the long version.
 
+Each coworker's tray box names the part of the market they are in (`FindScene.AREAS`), so nobody drags across the whole map blind.
+When found, the box shows the time since the coworker found before; the five times add up to the total.
+
 ## To watch when people try it
 Minutes to find 5 coworkers (aim 2–4), minutes for all 36 (aim 8–14), whether they choose to hide, whether they ask about tomorrow.

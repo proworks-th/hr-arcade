@@ -205,7 +205,7 @@ const FindScene = (() => {
     const far = (x, y, d, k) => targets.every(t => (k && t.kind !== k) || Math.hypot(t.cx - x, t.cy - y) > d);
     if (!empty) for (const f of wanted) { let best = null; for (let k = 0; k < 500; k++) { const p = freeSpot(10, 4); if (!p || near(p[0], p[1], 11) || !far(p[0], p[1], k < 300 ? 260 : 130)) continue; const q = probe(person(f)[0], p[0] - PW / 2, p[1] + 2, p[1], HEAD);
         if (q.cover || q.head < .7 || q.vis < .5) continue; const sc = q.vis + (k > 200 ? 0 : r() * .1); if (!best || sc < best[0]) best = [sc, p, q]; if (best && best[0] < .8 && k > 40) break; }
-      if (!best) throw new Error('no place for ' + f.name); const [, [x, y], q] = best; const s = addPerson(f, x, y, null, { kind: 'friend', want: 1, name: f.name }); targets.push(Object.assign(s, { cx: x, cy: y - 14, vis: q.vis, head: q.head })); }
+      if (!best) throw new Error('no place for ' + f.name); const [, [x, y], q] = best; const s = addPerson(f, x, y, null, { kind: 'friend', want: 1, name: f.name }); targets.push(Object.assign(s, { cx: x, cy: y - 14, area: area(x, y), vis: q.vis, head: q.head })); }
     const addItem = (kind, n, want = .6) => { const im = itemIm(kind), w = im.naturalWidth || im.width; for (let c = 0; c < n; c++) { let done = false; for (let k = 0; k < 900 && !done; k++) { let x, y, z; if (kind !== 'duck' && r() < .35 && spots.length) { [x, y, z] = pick(spots); x += ri(9) - 4; } else { const p = freeSpot(w, 4); if (!p) continue; [x, y] = p; z = y; }
           if (!far(x, y - 5, 26) || !far(x, y - 5, k < 500 ? 210 : 70, kind)) continue; const q = probe(im, x - (w >> 1), y, z); if (q.cover || q.vis < want || (k < 500 && q.vis > .9 && z === y)) continue;
           const s = push({ im, x: x - (w >> 1), y, z, kind, want: 1 }); targets.push(Object.assign(s, { cx: x, cy: y - s.h / 2, vis: q.vis })); done = true; } if (!done) throw new Error('no place for ' + kind); } };
@@ -219,5 +219,10 @@ const FindScene = (() => {
     const at = (x, y) => { x |= 0; y |= 0; return x < 0 || y < 0 || x >= W || y >= H ? null : S[id[y * W + x]] || null; };
     return { W, H, day, ground, S, draw, targets, wanted, meS, tryMe, at, crowdN: S.filter(s => s.kind === 'crowd').length };
   }
-  return { W, H, load, build, person, itemIm, KINDS, FRIENDS, TALK, PW, PH, IM, mask };
+  // named places for the clue under each coworker: [name, x0, y0, x1, y1]; a spot between places takes the nearest one
+  const AREAS = [['ริมถนน', 815, 110, 912, 592], ['เวที', 965, 120, 1160, 346], ['สวน', 312, 206, 525, 330], ['แปลงผัก', 1196, 206, 1432, 338], ['โรงนา', 1440, 206, 1664, 345], ['คอกสัตว์', 36, 438, 200, 592],
+    ['สระน้ำ', 280, 440, 488, 592], ['คาเฟ่', 500, 398, 812, 592], ['ของมือสอง', 545, 204, 812, 390], ['ปิกนิก', 915, 520, 1160, 592], ['ออฟฟิศ', 1196, 352, 1664, 592],
+    ['แผงซ้าย', 24, 204, 285, 430], ['แผงขวา', 912, 366, 1160, 512], ['บนซ้าย', 24, 96, 812, 196], ['บนขวา', 1165, 96, 1664, 196], ['บนขวา', 900, 96, 962, 196]];
+  const area = (x, y) => { let n = '', bd = 1e9; for (const [k, a, b, c, d] of AREAS) { const q = Math.hypot(Math.max(a - x, 0, x - c), Math.max(b - y, 0, y - d)); if (q < bd) { bd = q; n = k; } } return n; };
+  return { W, H, AREAS, area, load, build, person, itemIm, KINDS, FRIENDS, TALK, PW, PH, IM, mask };
 })();

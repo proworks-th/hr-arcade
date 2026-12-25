@@ -25,6 +25,9 @@
   const face = (l, k = 3) => { const im = F.person({ ...l, dir: 'down' })[0], m = F.mask(im); let y = 0; while (y < m.h && !m.m.subarray(y * m.w, (y + 1) * m.w).some(v => v)) y++; const [c, g] = mk(20, m.h - y); g.drawImage(im, -4, -y); return url(c, k); };
   const left = k => sc.targets.filter((t, i) => (t.kind === 'friend' ? 'f:' + t.name : t.kind) === k && !st.got[i]).length;
   const gotN = () => Object.keys(st.got).length, friendsLeft = () => sc.targets.filter((t, i) => t.kind === 'friend' && !st.got[i]).length;
+  // how long each coworker took: the time since the one found before (the first counts from the start), so the five add up to the total
+  const took = () => { let p = 0; return Object.fromEntries(Object.entries(st.at).sort((a, b) => a[1] - b[1]).map(([n, s]) => { const d = s - p; p = s; return [n, d]; })); };
+  const friendSec = () => Math.max(0, ...Object.values(st.at));
   function openDay(d) { day = d; veil = false;   // veil = tomorrow's scene is on screen: never draw what is hidden in it
     const h = save.hide && save.hide.day === d ? save.hide : null; sc = F.build(d, h); save.days = save.days || {}; const old = save.days[d];
     st = save.days[d] = old && old.v === 2 && old.me === !!h ? old : { v: 2, me: !!h, got: {}, sec: 0, hints: HINTS, at: {} }; sel = null; ring = null; fx = []; dirty = true; put(); }
@@ -80,12 +83,13 @@
   const on = (s, f) => { const e = $(s); if (e) e.onclick = f; };
 
   // ---------- tray ----------
-  function entries() { return [...sc.targets.filter(t => t.kind === 'friend').map(t => ({ k: 'f:' + t.name, n: 1, name: t.name, im: face(t.look), h: 60 })), 0,
+  function entries() { return [...sc.targets.filter(t => t.kind === 'friend').map(t => ({ k: 'f:' + t.name, n: 1, name: t.name, area: t.area, im: face(t.look), h: 60 })), 0,
     ...F.KINDS.map(([k, name]) => { const im = F.itemIm(k); return { k, n: 5, name, im: url(im, 3), h: (im.naturalHeight || im.height) * 3 }; }), { k: 'duck', n: 1, name: 'เป็ดยางของหัวหน้า', im: url(F.itemIm('duck'), 3), h: 27 }]; }
   let ents = [];
-  function tray(rebuild) { if (rebuild) { ents = entries(); $('#items').innerHTML = ents.map(e => e ? `<button class="it" data-k="${e.k}" title="${e.name}" aria-label="${e.name}"><img src="${e.im}" alt="" style="height:${Math.min(60, e.h)}px"><b></b></button>` : '<span class="gap"></span>').join('');
-      document.querySelectorAll('.it').forEach(b => b.onclick = () => { const e = ents.find(x => x && x.k === b.dataset.k); sel = sel === e.k ? null : e.k; blip(); tray(); if (sel) toast(left(sel) ? `กำลังหา: ${e.name}${e.n > 1 ? ` อีก ${left(sel)}` : ''}` : `เจอ${e.name}ครบแล้ว`, 1500); }); }
-    document.querySelectorAll('.it').forEach(b => { const e = ents.find(x => x && x.k === b.dataset.k), l = left(e.k); b.classList.toggle('done', !l); b.classList.toggle('on', sel === e.k); b.setAttribute('aria-pressed', sel === e.k); b.lastChild.textContent = e.k.startsWith('f:') ? e.name : `${e.n - l}/${e.n}`; });
+  function tray(rebuild) { if (rebuild) { ents = entries(); $('#items').innerHTML = ents.map(e => e ? `<button class="it" data-k="${e.k}" title="${e.name}" aria-label="${e.name}"><img src="${e.im}" alt="" style="height:${Math.min(60, e.h)}px"><b></b>${e.area ? '<small></small>' : ''}</button>` : '<span class="gap"></span>').join('');
+      document.querySelectorAll('.it').forEach(b => b.onclick = () => { const e = ents.find(x => x && x.k === b.dataset.k); sel = sel === e.k ? null : e.k; blip(); tray(); if (sel) toast(e.area ? (left(sel) ? `${e.name}อยู่แถว${e.area}` : `เจอ${e.name}แล้ว ใช้เวลา ${mmss(took()[e.name] || 0)}`) : left(sel) ? `กำลังหา: ${e.name}${e.n > 1 ? ` อีก ${left(sel)}` : ''}` : `เจอ${e.name}ครบแล้ว`, e.area ? 2600 : 1500); }); }
+    const tk = took(); document.querySelectorAll('.it').forEach(b => { const e = ents.find(x => x && x.k === b.dataset.k), l = left(e.k); b.classList.toggle('done', !l); b.classList.toggle('on', sel === e.k); b.setAttribute('aria-pressed', sel === e.k); b.querySelector('b').textContent = e.area ? e.name : `${e.n - l}/${e.n}`;
+      if (e.area) { const s = l ? e.area : mmss(tk[e.name] || 0); b.querySelector('small').textContent = s; b.setAttribute('aria-label', l ? `${e.name} อยู่แถว${e.area}` : `${e.name} เจอแล้ว ใช้เวลา ${s}`); } });
     $('#prog').textContent = `เจอแล้ว ${gotN()}/${sc.targets.length}`; $('#hint').textContent = `💡 ใบ้ ${st.hints}`; $('#hint').disabled = !st.hints; }
 
   // ---------- finding ----------
@@ -109,13 +113,15 @@
 
   // ---------- cards ----------
   const faces = () => `<div class="faces">${sc.targets.filter(t => t.kind === 'friend').map(t => `<img src="${face(t.look)}" alt="${t.name}">`).join('')}</div>`;
+  // the same faces with the time each one took; the slowest is marked
+  const facesT = () => { const k = took(), slow = Math.max(...Object.values(k)); return `<div class="faces tm">${sc.targets.filter(t => t.kind === 'friend').map(t => `<div class="${k[t.name] === slow ? 'slow' : ''}"><img src="${face(t.look)}" alt=""><b>${t.name}</b><span>${mmss(k[t.name] || 0)}</span></div>`).join('')}</div><p class="mut" style="text-align:center">เวลาที่ใช้หาแต่ละคน · สีเหลืองคือนานที่สุด</p>`; };
   function intro() { mode = 'intro'; const again = gotN() > 0; modal(`<h1>เพื่อนอยู่ไหน?</h1><p>เพื่อนร่วมงาน 5 คนแอบไปเดินตลาดนัด หาให้เจอ</p>${faces()}
-    <ul class="how"><li><span>👆</span><div>แตะคนที่แต่งตัวเหมือนในภาพข้างล่างจอ ระวังคนหน้าคล้าย</div></li><li><span>🔍</span><div>ลากไปดูได้สองฝั่งถนน ใช้ล้อเมาส์หรือสองนิ้วเพื่อซูม</div></li><li><span>🐈‍⬛</span><div>มีของซ่อนอีก ${sc.targets.length - 5} ชิ้น หาต่อได้ถ้าชอบ</div></li></ul>
+    <ul class="how"><li><span>👆</span><div>แตะคนที่แต่งตัวเหมือนในภาพข้างล่างจอ ใต้ชื่อบอกว่าอยู่แถวไหน ระวังคนหน้าคล้าย</div></li><li><span>🔍</span><div>ลากไปดูได้สองฝั่งถนน ใช้ล้อเมาส์หรือสองนิ้วเพื่อซูม</div></li><li><span>🐈‍⬛</span><div>มีของซ่อนอีก ${sc.targets.length - 5} ชิ้น หาต่อได้ถ้าชอบ</div></li></ul>
     <button class="go">${again ? 'เล่นต่อ' : 'เริ่มหา'}</button><p class="mut" style="margin:12px 0 0;text-align:center">ตัวอย่างทดลอง · เพื่อนในภาพเป็นตัวละครสมมติ</p>`); on('#modal .go', play); }
   function play() { mode = 'find'; modal(''); $('#top').hidden = $('#tray').hidden = false; $('#hide').hidden = true; $('#hint').hidden = false; tray(true); clamp(); }
-  function friendsDone() { if (mode !== 'find') return; mode = 'card'; hush(); fan(); modal(`<h2>เจอเพื่อนครบ 5 คนแล้ว!</h2><p>ใช้เวลา <b>${mmss(st.sec)}</b> ทีนี้ถึงตาคุณซ่อนบ้าง เลือกที่ซ่อนในตลาดของพรุ่งนี้</p>${faces()}<button class="go">ไปเลือกที่ซ่อน</button><button class="lt" data-x>หาของที่เหลืออีก ${sc.targets.length - gotN()} ชิ้นก่อน</button>`);
+  function friendsDone() { if (mode !== 'find') return; mode = 'card'; hush(); fan(); modal(`<h2>เจอเพื่อนครบ 5 คนแล้ว!</h2><p>ใช้เวลา <b>${mmss(friendSec())}</b> ทีนี้ถึงตาคุณซ่อนบ้าง เลือกที่ซ่อนในตลาดของพรุ่งนี้</p>${facesT()}<button class="go">ไปเลือกที่ซ่อน</button><button class="lt" data-x>หาของที่เหลืออีก ${sc.targets.length - gotN()} ชิ้นก่อน</button>`);
     on('#modal .go', hideStep); on('#modal [data-x]', play); }
-  function endAll() { if (mode !== 'find') return; mode = 'card'; hush(); fan(); const used = HINTS - st.hints; modal(`<h2>${used ? 'หาครบทุกอย่างแล้ว!' : 'ตาเหยี่ยว! ครบโดยไม่ใช้ใบ้เลย'}</h2>${faces()}<div class="nums"><div><b>${mmss(st.sec)}</b>เวลา</div><div><b>${gotN()}/${sc.targets.length}</b>เจอ</div><div><b>${used}</b>ใบ้ที่ใช้</div></div><button class="go">ไปเลือกที่ซ่อนพรุ่งนี้</button>`); on('#modal .go', hideStep); }
+  function endAll() { if (mode !== 'find') return; mode = 'card'; hush(); fan(); const used = HINTS - st.hints; modal(`<h2>${used ? 'หาครบทุกอย่างแล้ว!' : 'ตาเหยี่ยว! ครบโดยไม่ใช้ใบ้เลย'}</h2>${facesT()}<div class="nums"><div><b>${mmss(st.sec)}</b>เวลารวม</div><div><b>${gotN()}/${sc.targets.length}</b>เจอ</div><div><b>${used}</b>ใบ้ที่ใช้</div></div><button class="go">ไปเลือกที่ซ่อนพรุ่งนี้</button>`); on('#modal .go', hideStep); }
 
   // ---------- hiding ----------
   const LOOKS = [{ who: 'adam', h: 'cap~1', f: '' }, { who: 'amelia', h: 'flower', f: '' }, { who: 'bob', h: 'party', f: '' }, { who: 'alex', h: 'chef', f: '' }, { who: 'amelia', h: 'nurse', f: 'mask' }, { who: 'bob', h: '', f: '' }];
@@ -135,10 +141,10 @@
 
   // ---------- morning paper (pretend coworkers; the real game would use real results) ----------
   function paper() { const h = save.hide, who = F.FRIENDS.map(f => f.name).slice(0, 6), rows = who.map((n, i) => { const luck = ((Date.parse(h.day) / 864e5 * 7 + i * 37 + h.x) % 100) / 100, sec = Math.round(20 + h.score * 210 + luck * 90); return [n, h.score * .75 + luck * .55 > .78 ? null : sec]; }), ok = rows.filter(r => r[1]).sort((a, b) => a[1] - b[1]), miss = rows.length - ok.length;
-    const head = !ok.length ? 'ไม่มีใครหาคุณเจอ!' : miss >= 3 ? 'คุณหลอกได้เกินครึ่งออฟฟิศ' : miss ? `คุณรอดสายตาไป ${miss} คน` : 'โดนเจอครบทุกคน!', slow = Object.entries(st.at).sort((a, b) => b[1] - a[1])[0];
+    const head = !ok.length ? 'ไม่มีใครหาคุณเจอ!' : miss >= 3 ? 'คุณหลอกได้เกินครึ่งออฟฟิศ' : miss ? `คุณรอดสายตาไป ${miss} คน` : 'โดนเจอครบทุกคน!', slow = Object.entries(took()).sort((a, b) => b[1] - a[1])[0];
     mode = 'card'; modal(`<!--paper--><div class="mast"><b>หมู่บ้านเดลี่</b><span class="mut">ฉบับเช้า ${new Date(h.day).toLocaleDateString('th-TH', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })}</span></div>
       <div class="lead"><img src="${face(h)}" alt="ตัวละครของคุณ"><div><h2>${head}</h2><p style="margin:0">${ok.length ? `${ok[0][0]}เจอเป็นคนแรกใน ${mmss(ok[0][1])} นาที` : 'ทั้งออฟฟิศเดินผ่านไปผ่านมาโดยไม่รู้ตัว'}</p></div></div>
-      <table>${ok.slice(0, 3).map(r => `<tr><td>${r[0]}</td><td>${mmss(r[1])}</td></tr>`).join('')}<tr><td>หาไม่เจอ</td><td>${miss} คน</td></tr>${slow ? `<tr><td>คนที่คุณใช้เวลาหานานที่สุดเมื่อวาน</td><td>${slow[0]}</td></tr>` : ''}</table>
+      <table>${ok.slice(0, 3).map(r => `<tr><td>${r[0]}</td><td>${mmss(r[1])}</td></tr>`).join('')}<tr><td>หาไม่เจอ</td><td>${miss} คน</td></tr>${slow ? `<tr><td>คนที่คุณใช้เวลาหานานที่สุดเมื่อวาน</td><td>${slow[0]} ${mmss(slow[1])}</td></tr>` : ''}</table>
       <div class="sim">ผลของเพื่อนๆ เป็นการจำลองจากที่ซ่อนของคุณ เกมจริงจะใช้ผลจริง</div><button class="go">เล่นตลาดวันใหม่</button>`);
     on('#modal .go', () => { openDay(h.day); $('#hide').hidden = true; play(); home(); toast('คุณก็อยู่ในภาพนี้ด้วย ลองหาตัวเองดู'); }); }
 
